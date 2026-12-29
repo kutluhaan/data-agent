@@ -1,4 +1,4 @@
-import { AGENT_ENABLED } from '../../components/features';
+import { LIVE } from '../../components/features';
 import Empty from '../../components/Empty';
 import ChatwithAgentScreen from './screen';
 
@@ -6,7 +6,7 @@ export const metadata = { title: 'Chat with Agent' };
 
 export default function Page() {
   // No agent yet, so this pane stays empty instead of showing invented numbers.
-  if (!AGENT_ENABLED) {
+  if (!LIVE.chat) {
     return (
       <Empty
         title={"No conversation yet"}

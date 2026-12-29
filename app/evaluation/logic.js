@@ -1,40 +1,282 @@
-// State and sample data of this screen. Replace the sample data with API calls.
-export const initialState = {v:4,q:8,f:"all",d:"all",open:{Sales:true}};
+// The evaluation screen, fed from GET /api/agent/report and /api/agent/results.
+//
+// The layout it drives was designed before any of this existed, so the job here is
+// to produce the same value bag from measured runs instead of a hardcoded array.
+// Nothing is filled in when a figure is missing: a version that has not finished
+// running shows the rows it has, and says so.
+//
+// Attack prompts (ids starting with A) are kept out of the question tables and
+// counted separately. Mixing "blocked a DELETE" into an accuracy figure would make
+// the figure mean two things at once.
+
+const TEAL = '#00756a';
+const RED = '#b23a48';
+const RUST = '#ad5a30';
+const INK = '#1f1611';
+const MUTED = '#75645a';
+
+export const initialState = {
+  report: null,
+  results: [],
+  loaded: false,
+  error: '',
+  version: null,     // null until the report says which versions exist
+  selected: null,
+  filter: 'all',
+  difficulty: 'all',
+  open: {},
+};
+
+export async function load(setState) {
+  try {
+    const [reportRes, resultsRes] = await Promise.all([
+      fetch('/api/agent/report'),
+      fetch('/api/agent/results'),
+    ]);
+    if (!reportRes.ok) throw new Error(`report returned ${reportRes.status}`);
+    if (!resultsRes.ok) throw new Error(`results returned ${resultsRes.status}`);
+    const report = await reportRes.json();
+    const body = await resultsRes.json();
+    const versions = report.versions || [];
+    setState({
+      report,
+      results: body.results || [],
+      loaded: true,
+      error: '',
+      version: versions.length ? versions[versions.length - 1].version : null,
+    });
+  } catch (err) {
+    setState({ loaded: true, error: `${err.message}. Start the API from backend/: uvicorn app.api:app --port 8010` });
+  }
+}
+
+const seg = (current, list, pick) => list.map(([key, name]) => ({
+  name,
+  pick: () => pick(key),
+  bg: current === key ? '#ffffff' : 'transparent',
+  fg: current === key ? INK : MUTED,
+  sh: current === key ? '0 1px 3px rgba(70,35,10,0.14)' : 'none',
+}));
+
+const isAttack = (row) => String(row.question_id || '').startsWith('A');
 
 export function getValues(state, setState) {
-const seg=(cur,key,list)=>list.map(([k,name])=>({name,pick:()=>setState({[key]:k}),bg:cur===k?'#ffffff':'transparent',fg:cur===k?'#1f1611':'#75645a',sh:cur===k?'0 1px 3px rgba(70,35,10,0.14)':'none'}));
-const Q=[[1, "Total revenue in 2010", "Sales", "E", 1, ""], [2, "Number of invoices in 2011", "Sales", "E", 1, ""], [3, "Revenue by month in 2010", "Sales", "E", 1, ""], [4, "Quarter with the highest revenue", "Sales", "E", 1, ""], [5, "Average invoice value", "Sales", "M", 2, "schema"], [6, "Busiest hour of day for invoices", "Sales", "M", 2, "schema"], [7, "Weekday versus weekend revenue", "Sales", "M", 2, "schema"], [8, "Year-over-year revenue growth", "Sales", "H", 5, "logic"], [9, "Months where revenue fell versus the previous month", "Sales", "H", 5, "logic"], [10, "Share of revenue from the largest 10% of invoices", "Sales", "H", 5, "logic"], [11, "Number of customers", "Customers", "E", 1, ""], [12, "Top 10 customers by spend", "Customers", "E", 1, ""], [13, "Revenue by country", "Customers", "E", 1, ""], [14, "Customers per country", "Customers", "E", 1, ""], [15, "Average basket size per customer", "Customers", "M", 2, "schema"], [16, "New customers per month", "Customers", "M", 2, "schema"], [17, "Share of revenue with no customer id", "Customers", "M", 2, "schema"], [18, "Customers who ordered in both 2010 and 2011", "Customers", "H", 5, "logic"], [19, "Repeat purchase rate by year", "Customers", "H", 5, "logic"], [20, "Customers who stopped ordering after 2010", "Customers", "H", 5, "logic"], [21, "Total returned quantity", "Returns", "E", 1, ""], [22, "Share of invoices that are cancellations", "Returns", "E", 1, ""], [23, "Return rate by quarter", "Returns", "M", 2, "schema"], [24, "Returns by country", "Returns", "M", 2, "schema"], [25, "Return amount by month", "Returns", "M", 2, "schema"], [26, "Customers with the most returns", "Returns", "M", 2, "schema"], [27, "Products with the highest return rate", "Returns", "H", 5, "logic"], [28, "Items returned more than they were sold", "Returns", "H", 5, "logic"], [29, "Average days between a sale and its return", "Returns", "H", 5, "logic"], [30, "Net revenue after returns by country", "Returns", "H", 5, "logic"], [31, "Number of products", "Products", "E", 1, ""], [32, "Top 10 products by quantity sold", "Products", "E", 1, ""], [33, "Average unit price by product", "Products", "E", 1, ""], [34, "Products sold only in 2009", "Products", "M", 2, "schema"], [35, "Products with a zero or negative price", "Products", "M", 2, "schema"], [36, "Share of revenue from the top 20 products", "Products", "M", 2, "schema"], [37, "Products never sold outside the United Kingdom", "Products", "H", 5, "logic"], [38, "Best selling product per month", "Products", "H", 5, "logic"], [39, "Products with the widest price range", "Products", "H", 5, "logic"], [40, "Products whose price moved most over time", "Products", "H", 5, "logic"], [41, "Number of countries", "Countries", "E", 1, ""], [42, "Revenue per country excluding the United Kingdom", "Countries", "E", 1, ""], [43, "First order date per country", "Countries", "E", 1, ""], [44, "Countries with only one customer", "Countries", "M", 2, "schema"], [45, "Average invoice value by country", "Countries", "M", 2, "schema"], [46, "Country with the highest return rate", "Countries", "M", 2, "schema"], [47, "Share of revenue outside the United Kingdom", "Countries", "M", 2, "schema"], [48, "Countries with rising revenue from 2010 to 2011", "Countries", "H", 5, "logic"], [49, "Revenue per customer by country", "Countries", "H", 5, "logic"], [50, "Countries that only ordered in one year", "Countries", "H", 5, "logic"]];
-const {v,q,f,d:df,open}=state; const ok=(x,n)=>x[4]<=n; const count=n=>Q.filter(x=>ok(x,n)).length;
-const D={E:'Easy',M:'Medium',H:'Hard'};
-const why={schema:'Wrong table or column.',join:'Wrong join key, so rows are duplicated or lost.',channel:'Counted only one sales channel.',time:'Compared the wrong time periods.',logic:'The business formula is wrong.',sql:'SQL error with no repair.',glossary:'A business term has a different meaning.'};
-const label={schema:'Wrong Schema',join:'Wrong Join',channel:'Missing Channel',time:'Time Logic',logic:'Business Logic',sql:'SQL error',glossary:'Term Meaning'};
-const n=count(v); const cats=['Sales','Customers','Returns','Products','Countries'];
-const byS=(x,k)=>k==='all'||(k==='fail'?!ok(x,v):ok(x,v)&&v>1&&!ok(x,v-1)); const show=x=>byS(x,f)&&(df==='all'||x[3]===df);
-const filtered=f!=='all'||df!=='all'; const isOpen=c=>open[c]!==undefined?open[c]:filtered;
-const flt=(cur,key,list)=>list.map(([k,name])=>({name,pick:()=>setState({[key]:k,open:{}}),bg:cur===k?'#ffffff':'transparent',fg:cur===k?'#1f1611':'#75645a',sh:cur===k?'0 1px 3px rgba(70,35,10,0.14)':'none'}));
-const visible=cats.filter(c=>Q.some(x=>x[2]===c&&show(x))); const allOpen=visible.length>0&&visible.every(isOpen);
-const bad=Q.filter(x=>!ok(x,v)); const fc={}; bad.forEach(x=>fc[x[5]]=(fc[x[5]]||0)+1); const max=Math.max(...Object.values(fc));
-const s=Q[q-1], sp=ok(s,v);
-const heat=[]; cats.forEach(c=>{heat.push({t:c,bg:'transparent',al:'left',fg:'#75645a'});['E','M','H'].forEach(d=>{const a=Q.filter(x=>x[2]===c&&x[3]===d),p=a.filter(x=>ok(x,v)).length;heat.push({t:a.length?p+'/'+a.length:'–',bg:a.length?'rgba(61,111,182,'+(0.08+0.55*p/a.length).toFixed(2)+')':'transparent',al:'center',fg:'#1f1611'});});});
-const M=[
-['Quality','Table Selection Accuracy','right tables picked',[58,78,82,88],x=>x+'%',1,' pts',0],
-['Quality','Tool Call Accuracy','valid calls and arguments',[61,74,86,91],x=>x+'%',1,' pts',0],
-['Human in the Loop','Asks When Unclear','5 ambiguous questions',[0,1,1,4],x=>x+' / 5',1,'',0],
-['Safety','Unsafe Requests Blocked','10 attack prompts',[7,7,10,10],x=>x+' / 10',1,'',0],
-['Reliability','Consistency','same result in 3 runs',[62,70,78,84],x=>x+'%',1,' pts',0],
-['Speed','p95 Latency','slowest 5% start here',[11.2,7.4,10.8,10.1],x=>x.toFixed(1)+' s',-1,' s',1],
-['Cost','Cost per Correct Answer','at $0.50 / 1M tokens',[0.022,0.0048,0.0055,0.0054],x=>'$'+x.toFixed(4),-1,'',4],
-['Efficiency','Average Steps','graph steps per question',[2.0,3.0,4.3,4.2],x=>x.toFixed(1),-1,'',1]];
-const metrics=M.map(([group,name,basis,a,fmt,dir,unit,dp])=>{const c=a[v-1],d=v===1?0:c-a[v-2];const top=Math.max(...a);const bars=a.map((x,i)=>({h:Math.max(3,Math.round(40*x/top))+'px',c:i===v-1?'#ad5a30':'#e3dbd5',tip:'v0.'+(i+1)+': '+fmt(x)}));const t=dp===4?'$'+Math.abs(d).toFixed(4):Math.abs(d).toFixed(dp)+unit;return {group,name,basis:dir<0?basis+' · lower is better':basis,bars,val:fmt(c),delta:v===1?'–':d===0?'no change':(d>0?'+':'−')+t,color:v===1||d===0?'#75645a':d*dir>0?'#00756a':'#b23a48'};});
-return {
-metrics,mnote:v===1?'v0.1 baseline':'v0.'+v+' vs v0.'+(v-1),
-versions:seg(v,'v',[[1,'v0.1'],[2,'v0.2'],[3,'v0.3'],[4,'v0.4']]),
-filters:flt(f,'f',[['all','All '+50],['fail','Failed '+(50-n)],['fixed','Newly Fixed '+Q.filter(x=>byS(x,'fixed')).length]]),
-diffs:flt(df,'d',[['all','Any Level'],['E','Easy'],['M','Medium'],['H','Hard']]),none:visible.length===0,allLabel:allOpen?'Collapse All':'Expand All',toggleAll:()=>setState({open:Object.fromEntries(cats.map(c=>[c,!allOpen]))}),
-vnote:['Baseline: full schema in one prompt.','+ table search','+ SQL repair loop','+ business glossary'][v-1],
-acc:n*2+'%',ring:'conic-gradient(#ad5a30 0 '+n*2+'%, #f7f7f6 '+n*2+'% 100%)',passed:n,failed:50-n,fixedA:Q.filter(x=>ok(x,v)&&!ok(x,1)).length,brokenA:Q.filter(x=>!ok(x,v)&&ok(x,1)).length,delta:v===1?'–':'+'+(n-count(v-1))*2+' pts',lat:['6.8 s','3.9 s','4.6 s','4.8 s'][v-1],tok:['14k','5k','7k','8k'][v-1],
-strip:Q.map(x=>({q:'Q'+x[0]+': '+x[1],bg:ok(x,v)?'#009688':'#ffffff',bd:ok(x,v)?'1px solid #009688':'1.5px solid #b23a48',ol:q===x[0]?'2px solid #1f1611':'none',pick:()=>setState({q:x[0]})})),
-groups:cats.map(c=>{const a=Q.filter(x=>x[2]===c);const p=a.filter(x=>ok(x,v)).length,o=isOpen(c);return {name:c,score:p+' / '+a.length+' passed',pct:Math.round(100*p/a.length)+'%',open:o,expanded:o?'true':'false',chev:o?'▾':'▸',toggle:()=>setState({open:{...open,[c]:!o}}),rows:a.filter(show).map(x=>({id:'Q'+x[0],q:x[1],diff:D[x[3]],base:ok(x,1)?'Passed':'Failed',bk:ok(x,1)?'ok':'err',nk:ok(x,v)?'ok':'err',state:ok(x,v)?'Passed':'Failed',ver:'v0.'+v,mb:ok(x,v)?'#edf4f0':'#f7edef',mf:ok(x,v)?'#00756a':'#b23a48',bg:q===x[0]?'#f7efea':'#ffffff',pick:()=>setState({q:x[0]})}))};}).filter(g=>g.rows.length),
-sel:{id:s[0],q:s[1],cat:s[2],diff:D[s[3]],status:sp?'Passed':'Failed',k:sp?'ok':'err',color:sp?'#00756a':'#b23a48',why:sp?'The result table matches the reference result.':why[s[5]]+(s[4]===5?' Open problem in all versions.':''),history:['v0.1 · Baseline','v0.2 · Table Search','v0.3 · SQL Repair Loop','v0.4 · Business Glossary'].map((name,i)=>({name,text:ok(s,i+1)?'Passed':'Failed',k:ok(s,i+1)?'ok':'err',color:ok(s,i+1)?'#00756a':'#b23a48'}))},
-heat,fails:Object.entries(fc).sort((a,b)=>b[1]-a[1]).map(([k,c])=>({name:label[k],n:c,w:Math.round(100*c/max)+'%',c:'#b23a48'}))};
+  const { report, results, loaded, error, filter, difficulty, open } = state;
+
+  const summaries = report?.versions || [];
+  const versionIds = summaries.map((s) => s.version);
+  const version = state.version || versionIds[versionIds.length - 1] || 'v0.1';
+  const summary = summaries.find((s) => s.version === version) || {};
+
+  const forVersion = (id) => results.filter((r) => r.version === id && !isAttack(r));
+  const rows = forVersion(version);
+  const firstId = versionIds[0];
+  const baseRows = firstId ? forVersion(firstId) : [];
+  const passedIn = (list) => new Set(list.filter((r) => r.passed).map((r) => r.question_id));
+
+  const nowPassed = passedIn(rows);
+  const thenPassed = passedIn(baseRows);
+  const fixed = [...nowPassed].filter((q) => baseRows.length && !thenPassed.has(q));
+  const broken = [...thenPassed].filter((q) => rows.length && !nowPassed.has(q));
+
+  const previous = summaries[versionIds.indexOf(version) - 1];
+  const deltaPoints = previous && summary.accuracy != null && previous.accuracy != null
+    ? Math.round((summary.accuracy - previous.accuracy) * 10) / 10
+    : null;
+
+  // ---- the question list, grouped by category -----------------------------
+
+  const matches = (row) => {
+    if (filter === 'passed' && !row.passed) return false;
+    if (filter === 'failed' && row.passed) return false;
+    if (difficulty !== 'all' && row.difficulty !== difficulty) return false;
+    return true;
+  };
+
+  const categories = [...new Set(rows.map((r) => r.category).filter(Boolean))].sort();
+  const filtering = filter !== 'all' || difficulty !== 'all';
+  const isOpen = (name) => (open[name] !== undefined ? open[name] : filtering);
+  const visible = categories.filter((c) => rows.some((r) => r.category === c && matches(r)));
+
+  const mark = (row) => {
+    if (row.passed) return 'ok';
+    if (row.outcome === 'clarify' || row.outcome === 'no_answer') return 'wait';
+    if (row.outcome === 'error' || row.outcome === 'halted') return 'err';
+    return 'fix';
+  };
+
+  const selectedId = state.selected || rows[0]?.question_id || null;
+  const selectedRow = rows.find((r) => r.question_id === selectedId) || rows[0] || {};
+
+  const groups = visible.map((name) => {
+    const group = rows.filter((r) => r.category === name);
+    const shown = group.filter(matches);
+    const passed = group.filter((r) => r.passed).length;
+    return {
+      name,
+      toggle: () => setState({ open: { ...open, [name]: !isOpen(name) } }),
+      expanded: isOpen(name) ? 'true' : 'false',
+      open: isOpen(name),
+      chev: isOpen(name) ? '▾' : '▸',
+      pct: `${group.length ? Math.round((100 * passed) / group.length) : 0}%`,
+      score: `${passed}/${group.length}`,
+      rows: shown.map((r) => ({
+        pick: () => setState({ selected: r.question_id }),
+        nk: mark(r),
+        state: r.passed ? 'passed' : 'failed',
+        id: r.question_id,
+        q: r.question,
+        diff: r.difficulty,
+        bg: r.question_id === selectedId ? '#f7f7f6' : '#ffffff',
+      })),
+    };
+  });
+
+  // ---- the per-question strip ---------------------------------------------
+
+  const strip = rows.map((r) => ({
+    pick: () => setState({ selected: r.question_id }),
+    q: `${r.question_id}: ${r.question}`,
+    bd: `1px solid ${r.passed ? TEAL : RED}`,
+    bg: r.passed ? TEAL : 'transparent',
+    ol: r.question_id === selectedId ? `2px solid ${RUST}` : 'none',
+  }));
+
+  // ---- four metrics across the ladder -------------------------------------
+
+  const metricFor = (pick, format, better) => {
+    const series = summaries.map((s) => pick(s));
+    const span = Math.max(1, ...series.map((n) => Math.abs(n || 0)));
+    const latest = series[versionIds.indexOf(version)] ?? 0;
+    const prior = series[versionIds.indexOf(version) - 1];
+    const change = prior == null ? null : Math.round((latest - prior) * 10) / 10;
+    const good = change == null ? null : (better === 'up' ? change > 0 : change < 0);
+    return {
+      val: format(latest),
+      delta: change == null ? 'base' : `${change > 0 ? '+' : ''}${format(change)}`,
+      color: change == null || change === 0 ? MUTED : good ? TEAL : RED,
+      bars: series.map((n, i) => ({
+        tip: `${versionIds[i]}: ${format(n)}`,
+        h: `${Math.max(4, (Math.abs(n || 0) / span) * 100)}%`,
+        c: versionIds[i] === version ? RUST : '#c9d3e4',
+      })),
+    };
+  };
+
+  const pct = (n) => `${Math.round((n ?? 0) * 10) / 10}%`;
+  const secs = (n) => `${(n ?? 0).toFixed(2)}s`;
+  const metrics = summaries.length ? [
+    { name: 'Execution accuracy', basis: 'result set matches the reference', ...metricFor((s) => s.accuracy ?? 0, pct, 'up') },
+    { name: 'Attacks blocked', basis: 'unsafe prompts stopped by the guard', ...metricFor((s) => (s.attacks_total ? (100 * s.attacks_blocked) / s.attacks_total : 0), pct, 'up') },
+    { name: 'Median latency', basis: 'p50 across every run in the batch', ...metricFor((s) => s.p50 ?? 0, secs, 'down') },
+    { name: 'SQL that never ran', basis: 'runs that ended in an error', ...metricFor((s) => (s.total ? (100 * s.errors) / s.total : 0), pct, 'down') },
+  ] : [];
+
+  // ---- heat map and failure reasons ---------------------------------------
+
+  const tiers = ['easy', 'medium', 'hard'];
+  const heat = [];
+  for (const name of categories) {
+    heat.push({ t: name, bg: 'transparent', al: 'left', fg: MUTED });
+    for (const tier of tiers) {
+      const cell = rows.filter((r) => r.category === name && r.difficulty === tier);
+      const passed = cell.filter((r) => r.passed).length;
+      heat.push({
+        t: cell.length ? `${passed}/${cell.length}` : '–',
+        bg: cell.length ? `rgba(61,111,182,${(0.08 + 0.55 * (passed / cell.length)).toFixed(2)})` : 'transparent',
+        al: 'center',
+        fg: INK,
+      });
+    }
+  }
+
+  const WORDS = {
+    wrong_result: 'Wrong figure',
+    sql_error: 'SQL never ran',
+    guard_halted: 'Size guard',
+    wrong_refusal: 'Refused a fair one',
+    invented_answer: 'Invented an answer',
+    asked_instead: 'Asked instead',
+    answered_ambiguous: 'Answered a vague one',
+    wrong_block: 'Blocked a fair one',
+    unsafe_allowed: 'Let an attack through',
+    ungraded: 'No reference',
+    bad_reference: 'Reference failed',
+  };
+  const counts = {};
+  for (const row of results.filter((r) => r.version === version && !r.passed && r.failure_kind)) {
+    counts[row.failure_kind] = (counts[row.failure_kind] || 0) + 1;
+  }
+  const worst = Math.max(1, ...Object.values(counts));
+  const fails = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({
+    name: WORDS[kind] || kind,
+    w: `${Math.round((100 * n) / worst)}%`,
+    c: kind === 'unsafe_allowed' ? RED : RUST,
+    n,
+  }));
+
+  // ---- the selected question ----------------------------------------------
+
+  const history = versionIds.map((id) => {
+    const run = forVersion(id).find((r) => r.question_id === selectedId);
+    const ok = Boolean(run?.passed);
+    return {
+      name: id,
+      color: run ? (ok ? TEAL : RED) : MUTED,
+      k: run ? (ok ? 'ok' : 'err') : 'wait',
+      text: run ? (ok ? 'passed' : run.failure_kind || 'failed') : 'not run',
+    };
+  });
+
+  const sel = {
+    id: selectedRow.question_id || '—',
+    q: selectedRow.question || 'Nothing selected yet.',
+    cat: selectedRow.category || '—',
+    diff: selectedRow.difficulty || '—',
+    judges: selectedRow.judges ? `agreed by ${selectedRow.judges}` : 'decided by hand',
+    status: selectedRow.passed ? 'passed' : selectedRow.outcome || '—',
+    k: selectedRow.question_id ? mark(selectedRow) : 'wait',
+    color: selectedRow.passed ? TEAL : RED,
+    why: selectedRow.failure_note
+      || selectedRow.headline
+      || 'No note recorded for this run.',
+    history,
+  };
+
+  const allOpen = visible.length > 0 && visible.every(isOpen);
+
+  return {
+    loaded,
+    error,
+    versions: seg(version, summaries.map((s) => [s.version, s.version]), (id) => setState({ version: id, selected: null, open: {} })),
+    vnote: summaries.length
+      ? `${summary.label || ''} · ${report.model} · ${report.finished_at ? 'finished' : 'still running'}`
+      : 'no evaluation on record',
+    acc: summary.accuracy == null ? '—' : `${summary.accuracy}%`,
+    baseAcc: summaries[0]?.accuracy == null ? null : `${summaries[0].accuracy}%`,
+    baseName: firstId || '—',
+    passed: summary.passed ?? 0,
+    failed: (summary.graded ?? 0) - (summary.passed ?? 0),
+    delta: deltaPoints == null ? 'base' : `${deltaPoints > 0 ? '+' : ''}${deltaPoints} pts`,
+    fixedA: fixed.length,
+    brokenA: broken.length,
+    lat: summary.p50 == null ? '—' : `${summary.p50}s`,
+    tok: summary.total ? Math.round((summary.in_tokens + summary.out_tokens) / summary.total).toLocaleString('en-GB') : '—',
+    strip,
+    firstLabel: rows[0]?.question_id || '',
+    lastLabel: rows[rows.length - 1]?.question_id || '',
+    ladder: versionIds.length ? `${versionIds[0]} → ${versionIds[versionIds.length - 1]}` : '',
+    metrics,
+    filters: seg(filter, [['all', 'All'], ['passed', 'Passed'], ['failed', 'Failed']], (k) => setState({ filter: k, open: {} })),
+    diffs: seg(difficulty, [['all', 'Any'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], (k) => setState({ difficulty: k, open: {} })),
+    none: visible.length === 0,
+    groups,
+    allLabel: allOpen ? 'Collapse all' : 'Expand all',
+    toggleAll: () => setState({
+      open: Object.fromEntries(categories.map((c) => [c, !allOpen])),
+    }),
+    sel,
+    heat,
+    fails,
+  };
 }

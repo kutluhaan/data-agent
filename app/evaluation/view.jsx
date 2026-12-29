@@ -19,9 +19,11 @@ export default function EvaluationView({ v }) {
           <div style={{ color: "#75645a", margin: "4px 0 10px" }}>accuracy</div>
           <div style={{ position: "relative", height: "8px", borderRadius: "4px", background: "#f7f7f6" }}>
             <div style={{ height: "8px", borderRadius: "4px", width: v.acc, background: "#ad5a30" }} />
-            <div title="v0.1: 32%" style={{ position: "absolute", left: "38%", top: "-3px", width: "2px", height: "14px", background: "#1f1611" }} />
+            {v.baseAcc ? (
+              <div title={`${v.baseName}: ${v.baseAcc}`} style={{ position: "absolute", left: v.baseAcc, top: "-3px", width: "2px", height: "14px", background: "#1f1611" }} />
+            ) : null}
           </div>
-          <div style={{ color: "#75645a", fontSize: "11px", marginTop: "6px" }}>Mark = v0.1, 32%</div>
+          <div style={{ color: "#75645a", fontSize: "11px", marginTop: "6px" }}>{v.baseAcc ? `Mark = ${v.baseName}, ${v.baseAcc}` : "No baseline yet"}</div>
         </div>
         <div style={{ flex: "1 1 420px", minWidth: "0" }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "28px", marginBottom: "14px" }}>
@@ -44,11 +46,11 @@ export default function EvaluationView({ v }) {
               <div style={{ fontSize: "17px", fontWeight: "600", color: "#1f1611" }}>{v.delta}</div>
             </div>
             <div>
-              <div style={{ color: "#75645a", fontSize: "12px" }}>Fixed Since v0.1</div>
+              <div style={{ color: "#75645a", fontSize: "12px" }}>{`Fixed since ${v.baseName}`}</div>
               <div style={{ fontSize: "17px", fontWeight: "600", color: "#00756a" }}>{v.fixedA}</div>
             </div>
             <div>
-              <div style={{ color: "#75645a", fontSize: "12px" }}>Broken Since v0.1</div>
+              <div style={{ color: "#75645a", fontSize: "12px" }}>{`Broken since ${v.baseName}`}</div>
               <div style={{ fontSize: "17px", fontWeight: "600", color: "#1f1611" }}>{v.brokenA}</div>
             </div>
             <div>
@@ -69,9 +71,9 @@ export default function EvaluationView({ v }) {
           </div>
           <div style={{ color: "#75645a", fontSize: "12px", marginTop: "6px" }}>
             <span style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Q1</span>
+              <span>{v.firstLabel}</span>
               <span>filled = passed · outline = failed</span>
-              <span>Q50</span>
+              <span>{v.lastLabel}</span>
             </span>
           </div>
         </div>
@@ -79,7 +81,7 @@ export default function EvaluationView({ v }) {
       <section style={{ background: "#ffffff", border: "1px solid #e8e6e3", borderRadius: "10px", boxShadow: "0 1px 2px rgba(70,35,10,0.05)", minWidth: "0" }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", padding: "8px 12px", borderBottom: "1px solid #e8e6e3", fontWeight: "600" }}>
           <span style={{ marginRight: "auto" }}>Agent Metrics</span>
-          <span style={{ color: "#75645a", fontWeight: "500", fontSize: "12px" }}>v0.1 → v0.4</span>
+          <span style={{ color: "#75645a", fontWeight: "500", fontSize: "12px" }}>{v.ladder}</span>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
           {(v.metrics || []).map((m, i_m) => (
@@ -91,18 +93,17 @@ export default function EvaluationView({ v }) {
                   <span style={{ fontSize: "24px", fontWeight: "600", letterSpacing: "-0.02em" }}>{m.val}</span>
                   <span style={{ fontSize: "12px", fontWeight: "600", color: m.color, whiteSpace: "nowrap" }}>{m.delta}</span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: "5px", alignItems: "end", height: "42px", borderBottom: "1px solid #d6d3cf" }}>
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${(m.bars || []).length || 1},minmax(0,1fr))`, gap: "5px", alignItems: "end", height: "42px", borderBottom: "1px solid #d6d3cf" }}>
                   {(m.bars || []).map((b, i_b) => (
                     <Fragment key={i_b}>
                       <div title={b.tip} style={{ height: b.h, background: b.c, borderRadius: "3px 3px 0 0" }} />
                     </Fragment>
                   ))}
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: "5px", textAlign: "center", fontSize: "10px", color: "#75645a", paddingTop: "3px" }}>
-                  <span>v0.1</span>
-                  <span>v0.2</span>
-                  <span>v0.3</span>
-                  <span>v0.4</span>
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${(m.bars || []).length || 1},minmax(0,1fr))`, gap: "5px", textAlign: "center", fontSize: "10px", color: "#75645a", paddingTop: "3px" }}>
+                  {(m.bars || []).map((b, i_t) => (
+                    <span key={i_t}>{String(b.tip).split(':')[0]}</span>
+                  ))}
                 </div>
               </div>
             </Fragment>
@@ -179,7 +180,7 @@ export default function EvaluationView({ v }) {
               <span style={{ color: "#75645a" }}>Difficulty</span>
               <span>{v.sel.diff}</span>
               <span style={{ color: "#75645a" }}>Reference SQL</span>
-              <span>Not written yet</span>
+              <span>{v.sel.judges}</span>
             </div>
             <div style={{ background: "#f7f7f6", borderRadius: "8px", padding: "12px" }}>{v.sel.why}</div>
             <div>

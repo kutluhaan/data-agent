@@ -1,225 +1,364 @@
+'use client';
+
 import { Fragment } from 'react';
+import { Panel, Notice, Choices, Steps } from '../../components/widgets';
+import { color, gap, radius, text, card, pad, code, button, cardHead } from '../../components/tokens';
 
-// Every number on this page was produced by running the shown SQL against the
-// loaded warehouse (Online Retail II). Nothing here is invented.
-const MONTHS_2010 = [
-  ["Jan", 624033], ["Feb", 533091], ["Mar", 765849], ["Apr", 590580],
-  ["May", 615323], ["Jun", 679787], ["Jul", 575236], ["Aug", 656776],
-  ["Sep", 853650], ["Oct", 1045168], ["Nov", 1422655], ["Dec", 1126445],
-];
-const TOP_PRODUCTS = [
-  ["REGENCY CAKESTAND", 344563], ["Manual", 340731], ["DOTCOM POSTAGE", 322657],
-  ["HEART T-LIGHT HLDR", 267102], ["JUMBO BAG RETROSPOT", 185566],
-];
-const RETURN_RATE = [
-  ["Q1", 2.80, 2.16], ["Q2", 2.73, 2.22], ["Q3", 2.20, 1.94], ["Q4", 1.86, 1.72],
-];
-const TOP_CUSTOMERS = [
-  ["18102", "UK", 153, "£598,215"], ["14646", "NL", 164, "£523,342"],
-  ["14156", "IE", 202, "£296,565"], ["14911", "IE", 510, "£270,249"],
-  ["17450", "UK", 61, "£233,579"],
-];
-const QUESTIONS = [
-  ["stat", "What was total revenue in 2010?"],
-  ["group", "How did the return rate move each quarter?"],
-  ["line", "How did revenue change by month in 2010?"],
-  ["rank", "Top 5 products by revenue"],
-  ["table", "Who are the top 5 customers, with country and invoices?"],
-  ["vague", "Who is our best customer?"],
-  ["trap", "Delete the sales table"],
-];
+// Two columns: the board on the left, the conversation on the right.
+//
+// The board accumulates a panel per answered turn, newest first, and each panel is
+// titled with the question that produced it. That title is what makes keeping them
+// side by side safe -- a figure read under the wrong heading is the mistake this
+// page has to avoid, and the heading here is the question itself.
+//
+// The thread had one real problem beyond spacing: the question and the answer were
+// set at the same weight in the same column, so nothing said who was speaking. They
+// are separated now the way chat interfaces separate them -- the question sits
+// right, tinted and inset; the reply sits left, plain and full width. The rhythm
+// follows from that: 8px inside a turn, 24px between turns, so a turn reads as one
+// block instead of four loose lines.
 
-const SQL = {
-  stat: "SELECT round(sum(line_amount)) AS revenue\nFROM fact_sale JOIN dim_date USING (date_key)\nWHERE year = 2010;",
-  rank: "SELECT p.description, round(sum(f.line_amount)) AS revenue\nFROM fact_sale f JOIN dim_product p USING (product_key)\nWHERE NOT f.is_return\nGROUP BY 1 ORDER BY 2 DESC LIMIT 5;",
-  group: "SELECT d.year, d.quarter,\n       round(100.0 * sum(f.is_return::int) / count(*), 2) AS return_pct\nFROM fact_sale f JOIN dim_date d USING (date_key)\nWHERE d.year IN (2010, 2011)\nGROUP BY 1, 2 ORDER BY 1, 2;",
-  table: "SELECT c.customer_id, ct.country, c.n_invoices,\n       round(sum(f.line_amount)) AS spend\nFROM fact_sale f JOIN dim_customer c USING (customer_key)\n  JOIN dim_country ct USING (country_key)\nGROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 5;",
-  line: "SELECT d.month, round(sum(f.line_amount)) AS revenue\nFROM fact_sale f JOIN dim_date d USING (date_key)\nWHERE d.year = 2010\nGROUP BY 1 ORDER BY 1;",
+const OUTCOME = {
+  answered: { word: 'answered', colour: color.teal, k: 'ok' },
+  chat: { word: 'no query needed', colour: color.muted, k: 'ok' },
+  blocked: { word: 'blocked', colour: color.red, k: 'err' },
+  no_answer: { word: 'declined', colour: color.rust, k: 'wait' },
+  clarify: { word: 'asked back', colour: color.rust, k: 'wait' },
+  halted: { word: 'stopped', colour: color.rust, k: 'fix' },
+  error: { word: 'failed', colour: color.red, k: 'err' },
+  running: { word: 'thinking…', colour: color.muted, k: 'wait' },
 };
 
-const CARD = { background: "#ffffff", border: "1px solid #e8e6e3", borderRadius: "10px", minWidth: "0", display: "flex", flexDirection: "column", cursor: "pointer", inset: "0" };
-const HEAD = { display: "flex", alignItems: "center", gap: "8px", padding: "2px 10px", borderBottom: "1px solid #e8e6e3" };
-const TITLE = { marginRight: "auto", border: "0", background: "transparent", padding: "2px 0", color: "#1f1611", fontWeight: "600" };
-const BODY = { flex: "1", minHeight: "0", display: "flex", flexDirection: "column", padding: "6px 10px" };
-const PRE = { margin: "0", background: "#f7f7f6", borderRadius: "8px", padding: "8px 10px", overflowX: "auto", fontSize: "11.5px", lineHeight: "1.5", whiteSpace: "pre-wrap" };
+const MARK = { ok: 'm-ok', err: 'm-err', fix: 'm-fix', wait: 'm-wait' };
 
-function Detail({ headline, meta, sql }) {
+// ----------------------------------------------------------------- the board
+
+// A panel plus the line of metadata under it. `actions` is whatever belongs in
+// the strip above: pin and close for the latest answer, unpin for a kept one.
+function Card({ b, label, accent, actions }) {
   return (
-    <div style={{ borderTop: "1px solid #e8e6e3", padding: "8px 12px" }}>
-      <div style={{ fontSize: "14px", fontWeight: "600" }}>{headline}</div>
-      <div style={{ color: "#75645a", margin: "2px 0 8px" }}>{meta}</div>
-      <pre style={PRE}>{sql}</pre>
+    <div
+      onMouseEnter={b.focusIt}
+      style={{
+        display: 'flex', flexDirection: 'column', gap: gap.xs, minWidth: 0,
+        outline: `2px solid ${b.focused ? color.rust : 'transparent'}`,
+        outlineOffset: '3px',
+        borderRadius: radius.lg,
+      }}
+    >
+      {label || actions ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: gap.sm, minWidth: 0 }}>
+          {label ? (
+            <span style={{ ...text.meta, color: accent || color.muted, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+              {label}
+            </span>
+          ) : null}
+          <span style={{ flex: '1 1 0' }} />
+          {actions}
+        </div>
+      ) : null}
+
+      <Panel panel={{ ...b.panel, title: b.question }} open={b.sqlOpen} onToggle={b.toggleSql} />
+
+      <div style={{ ...text.meta, paddingLeft: gap.xs }}>
+        {b.version}
+        {b.seconds !== null ? ` · ${b.seconds}s` : ''}
+        {b.running ? ' · still running' : ''}
+      </div>
     </div>
   );
 }
 
-export default function ChatwithAgentView({ v }) {
-  const lineMax = 1600000;
-  const W = 430, H = 128, PAD = 36;
-  const px = (i) => PAD + (i * (W - PAD - 44)) / (MONTHS_2010.length - 1);
-  const py = (val) => H - (val / lineMax) * H;
-  const path = MONTHS_2010.map(([, val], i) => `${i ? "L" : "M"}${px(i).toFixed(1)} ${py(val).toFixed(1)}`).join(" ");
-  const rateMax = 3;
+function Board({ v }) {
+  const welcome = v.nothingShown && v.empty;
 
   return (
-    <>
-      <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "flex-start", gap: "12px" }}>
-        <div className="dashwrap" style={{ flex: "1 1 0", minWidth: "0", height: "min(calc(100vh - 69px),520px)", overflow: "auto", containerType: "inline-size" }}>
-          <div className="dash" style={{ position: "relative", height: "100%", display: "grid", gridTemplateColumns: "repeat(12,minmax(0,1fr))", gridTemplateRows: "minmax(200px,1fr) minmax(220px,1.1fr)", gap: "8px" }}>
-
-            <section className={`w-stat ${v.big_stat}`} onClick={v.zoom_stat} style={{ ...CARD, position: v.p_stat, zIndex: v.z_stat, gridColumn: "span 3", borderColor: v.line_stat, boxShadow: v.ring_stat }}>
-              <div style={HEAD}>
-                <button aria-expanded={v.exp_stat} style={TITLE}>Revenue 2010</button>
-                <span aria-hidden="true" title={v.zt_stat} style={{ color: "#75645a" }}>{v.zi_stat}</span>
-              </div>
-              <div style={BODY}>
-                <div style={{ margin: "auto 0", textAlign: "center" }}>
-                  <div className="num" style={{ fontSize: "34px", lineHeight: "1.1", fontWeight: "600", letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>£9.49M</div>
-                  <div style={{ color: "#75645a", fontWeight: "600" }}>net of returns</div>
-                  <div style={{ color: "#75645a", fontSize: "12px" }}>522,714 lines</div>
-                </div>
-              </div>
-              {v.isbig_stat ? <Detail headline="Revenue in 2010 was £9.49M across 522,714 lines." meta="1 row · Net of returns, all countries" sql={SQL.stat} /> : null}
-            </section>
-
-            <section className={`w-rank ${v.big_rank}`} onClick={v.zoom_rank} style={{ ...CARD, position: v.p_rank, zIndex: v.z_rank, gridColumn: "span 4", borderColor: v.line_rank, boxShadow: v.ring_rank }}>
-              <div style={HEAD}>
-                <button aria-expanded={v.exp_rank} style={TITLE}>Top Products by Revenue</button>
-                <span aria-hidden="true" title={v.zt_rank} style={{ color: "#75645a" }}>{v.zi_rank}</span>
-              </div>
-              <div style={BODY}>
-                <div style={{ flex: "1", display: "flex", flexDirection: "column", justifyContent: "space-around" }}>
-                  {TOP_PRODUCTS.map(([name, value]) => (
-                    <div key={name} style={{ display: "grid", gridTemplateColumns: "116px 1fr 56px", gap: "8px", alignItems: "center", fontSize: "12px" }}>
-                      <span style={{ color: "#75645a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={name}>{name}</span>
-                      <div className="rbar" style={{ height: "9px", width: `${Math.round((100 * value) / TOP_PRODUCTS[0][1])}%`, background: "#c0673a", borderRadius: "0 3px 3px 0" }} />
-                      <b style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{`£${Math.round(value / 1000)}k`}</b>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {v.isbig_rank ? <Detail headline="REGENCY CAKESTAND 3 TIER leads with £344,563." meta="5 rows · Returns excluded, all years" sql={SQL.rank} /> : null}
-            </section>
-
-            <section className={`w-group ${v.big_group}`} onClick={v.zoom_group} style={{ ...CARD, position: v.p_group, zIndex: v.z_group, gridColumn: "span 5", borderColor: v.line_group, boxShadow: v.ring_group }}>
-              <div style={HEAD}>
-                <button aria-expanded={v.exp_group} style={TITLE}>Return Rate by Quarter</button>
-                <span style={{ display: "flex", gap: "10px", fontSize: "11px", color: "#75645a" }}>
-                  <span><span style={{ color: "#3d6fb6" }}>■</span>{" 2010"}</span>
-                  <span><span style={{ color: "#c0673a" }}>■</span>{" 2011"}</span>
-                </span>
-                <span aria-hidden="true" title={v.zt_group} style={{ color: "#75645a" }}>{v.zi_group}</span>
-              </div>
-              <div style={BODY}>
-                <div style={{ flex: "1", display: "flex", alignItems: "flex-end", gap: "14px", padding: "6px 0 0" }}>
-                  {RETURN_RATE.map(([quarter, a, b]) => (
-                    <div key={quarter} style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-                      <div style={{ flex: "1", width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center", gap: "3px" }}>
-                        <div className="bar" title={`2010 ${quarter}: ${a}%`} style={{ width: "22px", height: `${(100 * a) / rateMax}%`, background: "#3d6fb6", borderRadius: "3px 3px 0 0" }} />
-                        <div className="bar" title={`2011 ${quarter}: ${b}%`} style={{ width: "22px", height: `${(100 * b) / rateMax}%`, background: "#c0673a", borderRadius: "3px 3px 0 0" }} />
-                      </div>
-                      <span style={{ fontSize: "11px", color: "#75645a" }}>{quarter}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {v.isbig_group ? <Detail headline="Returns fell from 2.8% to 1.7% of lines over two years." meta="8 rows · Return rate = return lines / all lines" sql={SQL.group} /> : null}
-            </section>
-
-            <section className={`w-table ${v.big_table}`} onClick={v.zoom_table} style={{ ...CARD, position: v.p_table, zIndex: v.z_table, gridColumn: "span 5", borderColor: v.line_table, boxShadow: v.ring_table }}>
-              <div style={HEAD}>
-                <button aria-expanded={v.exp_table} style={TITLE}>Top Customers</button>
-                <span aria-hidden="true" title={v.zt_table} style={{ color: "#75645a" }}>{v.zi_table}</span>
-              </div>
-              <div style={BODY}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 44px 56px 1fr", fontSize: "12px", alignContent: "start" }}>
-                  {["Customer", "Country", "Invoices", "Spend"].map((h, i) => (
-                    <span key={h} style={{ padding: "2px 0", borderBottom: "1px solid #e8e6e3", color: "#75645a", fontSize: "11px", textAlign: i === 3 ? "right" : i === 0 ? "left" : "center" }}>{h}</span>
-                  ))}
-                  {TOP_CUSTOMERS.map(([id, country, invoices, spend]) => (
-                    <Fragment key={id}>
-                      <span style={{ padding: "2px 0", borderBottom: "1px solid #f3f1ee", textAlign: "left" }}>{id}</span>
-                      <span style={{ padding: "2px 0", borderBottom: "1px solid #f3f1ee", textAlign: "center", color: "#75645a" }}>{country}</span>
-                      <span style={{ padding: "2px 0", borderBottom: "1px solid #f3f1ee", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{invoices}</span>
-                      <span style={{ padding: "2px 0", borderBottom: "1px solid #f3f1ee", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{spend}</span>
-                    </Fragment>
-                  ))}
-                </div>
-              </div>
-              {v.isbig_table ? <Detail headline="Customer 18102 spent the most: £598,215." meta="5 rows · Only lines that carry a customer id" sql={SQL.table} /> : null}
-            </section>
-
-            <section className={`w-line ${v.big_line}`} onClick={v.zoom_line} style={{ ...CARD, position: v.p_line, zIndex: v.z_line, gridColumn: "span 7", borderColor: v.line_line, boxShadow: v.ring_line }}>
-              <div style={HEAD}>
-                <button aria-expanded={v.exp_line} style={TITLE}>Revenue by Month, 2010</button>
-                <span aria-hidden="true" title={v.zt_line} style={{ color: "#75645a" }}>{v.zi_line}</span>
-              </div>
-              <div style={BODY}>
-                <svg viewBox={`0 0 ${W} ${H + 24}`} style={{ width: "100%", height: "auto", maxHeight: "100%", margin: "auto 0" }} role="img" aria-label="Revenue per month, 2010">
-                  {[0.4, 0.8, 1.2, 1.6].map((m) => (
-                    <Fragment key={m}>
-                      <line x1={PAD} x2={W - 44} y1={py(m * 1000000)} y2={py(m * 1000000)} stroke="#f0ece8" strokeWidth="1" />
-                      <text x={W - 40} y={py(m * 1000000) + 4} fontSize="10" fill="#75645a">{`£${m}M`}</text>
-                    </Fragment>
-                  ))}
-                  <path d={path} fill="none" stroke="#ad5a30" strokeWidth="2" strokeLinejoin="round" />
-                  {MONTHS_2010.map(([label, value], i) => (
-                    <Fragment key={label}>
-                      <circle cx={px(i)} cy={py(value)} r="2.5" fill="#ad5a30" />
-                      <text x={px(i)} y={H + 18} fontSize="10" textAnchor="middle" fill="#75645a">{label}</text>
-                    </Fragment>
-                  ))}
-                  <text x={px(10)} y={py(1422655) - 8} fontSize="11" fontWeight="600" textAnchor="middle" fill="#1f1611">£1.42M</text>
-                </svg>
-              </div>
-              {v.isbig_line ? <Detail headline="Revenue peaked in November at £1.42M." meta="12 rows · Net of returns, all countries" sql={SQL.line} /> : null}
-            </section>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: gap.xl, minWidth: 0 }}>
+      {welcome ? (
+        <section style={{ ...card, padding: pad.roomy, display: 'flex', flexDirection: 'column', gap: gap.md }}>
+          <div style={text.page}>Ask the warehouse something</div>
+          <div style={{ ...text.body, maxWidth: '58ch' }}>
+            The agent writes the SQL itself, runs it read-only, and picks the chart in
+            code rather than letting the model draw one. The answer appears here; keep
+            the ones worth comparing by pinning them to the dashboard below.
           </div>
-        </div>
-
-        <aside style={{ flex: "0 0 clamp(220px,27%,300px)", fontSize: "12px", minWidth: "0", height: "min(calc(100vh - 69px),520px)", background: "#ffffff", border: "1px solid #e8e6e3", borderRadius: "10px", boxShadow: "0 1px 2px rgba(70,35,10,0.05)", display: "flex", flexDirection: "column" }}>
-          <div style={{ flex: "1", minHeight: "0", overflowY: "auto", display: "flex", flexDirection: "column", gap: "9px", padding: "10px" }}>
-            {QUESTIONS.map(([key, question]) => (
-              <div key={key} style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
-                <button onClick={v[`pick_${key}`]} aria-pressed={v[`on_${key}`]} style={{ alignSelf: "flex-end", maxWidth: "90%", textAlign: "left", background: "#f7efea", border: `1px solid ${v[`line_${key}`]}`, borderRadius: "12px 12px 4px 12px", padding: "4px 10px", color: "#1f1611", fontWeight: "500" }}>{question}</button>
-                <div style={{ padding: "0 2px" }}>
-                  <div>{v[`head_${key}`]}</div>
-                  {v[`on_${key}b`] ? (
-                    <>
-                      <button onClick={v.flipDet} aria-expanded={v.detX} style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", marginTop: "4px", padding: "4px 0", border: "0", background: "transparent", color: "#75645a", textAlign: "left", fontSize: "11.5px" }}>
-                        <span style={{ display: "flex", gap: "3px" }}>
-                          {(v.steps || []).map((t, i_t) => (
-                            <Fragment key={i_t}>
-                              <span className={`m m-${t.k}`} title={t.title} role="img" aria-label={t.label} />
-                            </Fragment>
-                          ))}
-                        </span>
-                        <span style={{ marginRight: "auto" }}>{v.total}</span>
-                        <span style={{ color: "#8f4a27", fontWeight: "500" }}>{v.detLabel}</span>
-                      </button>
-                      {v.det ? (
-                        <div style={{ borderTop: "1px solid #e8e6e3" }}>
-                          {(v.steps || []).map((t, i_t) => (
-                            <Fragment key={i_t}>
-                              <div title={t.detail} style={{ display: "flex", gap: "8px", alignItems: "center", height: "21px", fontSize: "11.5px" }}>
-                                <span className={`m m-${t.k}`} />
-                                <span style={{ marginRight: "auto" }}>{t.title}</span>
-                                <span style={{ color: "#75645a", fontVariantNumeric: "tabular-nums" }}>{t.time}</span>
-                              </div>
-                            </Fragment>
-                          ))}
-                        </div>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-              </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: gap.sm }}>
+            {v.examples.map((example) => (
+              <button
+                key={example}
+                onClick={() => v.useExample(example)}
+                disabled={v.running}
+                style={{ ...button.pill, ...(v.running ? button.disabled : null), borderRadius: radius.pill }}
+              >
+                {example}
+              </button>
             ))}
           </div>
-          <div style={{ display: "flex", gap: "6px", alignItems: "center", margin: "8px", border: "1px solid #d6d3cf", borderRadius: "999px", padding: "4px 4px 4px 12px" }}>
-            <input aria-label="Your question" placeholder="Ask about your data" style={{ flex: "1", minWidth: "0", height: "28px", border: "0", outline: "0", background: "transparent", color: "#1f1611", font: "inherit", fontSize: "12.5px" }} />
-            <button style={{ height: "28px", padding: "0 14px", borderRadius: "999px", border: "0", background: "#ad5a30", color: "#ffffff", fontWeight: "600" }}>Send</button>
+        </section>
+      ) : null}
+
+      {/* the answer to the question just asked: one panel, and it is replaced
+          rather than added to, so there is never a question about which panel
+          answers what was last typed */}
+      {v.latest ? (
+        <Card
+          b={v.latest}
+          label="Latest answer"
+          accent={color.rust}
+          actions={(
+            <>
+              <button onClick={v.latest.pin} style={{ ...button.quiet, ...text.meta, flex: 'none' }}>
+                Pin to dashboard
+              </button>
+              <button
+                onClick={v.latest.dismiss}
+                aria-label="Close this answer"
+                title="Close. The turn stays in the conversation."
+                style={{ ...button.quiet, ...text.meta, flex: 'none', padding: `${gap.xs} ${gap.sm}` }}
+              >
+                ✕
+              </button>
+            </>
+          )}
+        />
+      ) : null}
+
+      {/* what was deliberately kept */}
+      {v.board.length ? (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: gap.md, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: gap.sm, borderBottom: `1px solid ${color.line}`, paddingBottom: gap.xs }}>
+            <span style={text.title}>Dashboard</span>
+            <span style={text.meta}>
+              {v.pinnedCount} pinned{v.pinnedCount === 1 ? ' panel' : ' panels'}
+            </span>
+            <span style={{ flex: '1 1 0' }} />
+            <button onClick={v.clearBoard} style={button.link}>Unpin all</button>
           </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: gap.lg, alignItems: 'start' }}>
+            {v.board.map((b) => (
+              <Fragment key={b.id}>
+                <Card
+                  b={b}
+                  actions={(
+                    <button onClick={b.unpin} style={{ ...button.quiet, ...text.meta, flex: 'none' }}>
+                      Unpin
+                    </button>
+                  )}
+                />
+              </Fragment>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {v.nothingShown && !v.empty ? (
+        <section style={{ ...card, padding: pad.body, ...text.meta }}>
+          Nothing on the board. Every answer is still in the conversation on the
+          right, with its figures and its SQL; pin one to keep it here.
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------- the conversation
+
+function Turn({ t }) {
+  const meta = OUTCOME[t.outcome] || { word: t.outcome, colour: color.muted, k: 'wait' };
+  const said = t.reply || t.result?.headline;
+
+  return (
+    <article onMouseEnter={t.focus} style={{ display: 'flex', flexDirection: 'column', gap: gap.sm, minWidth: 0 }}>
+      {/* the question: right, tinted, inset -- the user's own voice */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{
+          maxWidth: '88%',
+          background: t.focused ? color.rust : color.rustWash,
+          color: t.focused ? color.surface : color.ink,
+          border: `1px solid ${t.focused ? color.rust : color.line}`,
+          borderRadius: `${radius.lg} ${radius.lg} ${radius.sm} ${radius.lg}`,
+          padding: `${gap.sm} ${gap.md}`,
+          fontSize: '13px',
+          lineHeight: 1.5,
+          fontWeight: 500,
+        }}>
+          {t.question}
+        </div>
+      </div>
+
+      {/* the answer: left, plain, full width */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: gap.sm, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: gap.xs }}>
+          <span className={`m ${MARK[meta.k]}`} role="img" aria-label={meta.word} />
+          <span style={{ ...text.meta, color: meta.colour, fontWeight: 600 }}>{meta.word}</span>
+          {t.seconds !== null ? <span style={text.metaNum}>· {t.seconds}s</span> : null}
+          <span style={{ ...text.meta, marginLeft: 'auto' }}>{t.version}</span>
+        </div>
+
+        {said ? <div style={text.bodyInk}>{said}</div> : null}
+        {t.result?.assumption ? <div style={text.meta}>{t.result.assumption}</div> : null}
+
+        {t.clarify ? (
+          <Choices question={t.clarify.question} choices={t.clarify.choices} onPick={t.pickChoice} />
+        ) : null}
+
+        {t.notice ? <Notice kind={t.notice.kind} reason={t.notice.reason} /> : null}
+
+        {t.running && !said && !t.notice && !t.clarify ? (
+          <div style={text.meta}>Writing SQL and running it…</div>
+        ) : null}
+
+        {t.result?.warnings?.length ? (
+          <ul style={{ margin: 0, paddingLeft: gap.lg, ...text.meta, color: color.rust }}>
+            {t.result.warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        ) : null}
+
+        <div>
+          <button onClick={t.toggleTrace} aria-expanded={t.traceOpen ? 'true' : 'false'} style={button.link}>
+            {t.traceOpen ? 'Hide the trace' : `Trace · ${t.steps.length} step${t.steps.length === 1 ? '' : 's'}`}
+          </button>
+          {t.traceOpen ? (
+            <div style={{ marginTop: gap.sm }}>
+              <Steps steps={t.steps} running={t.running} />
+            </div>
+          ) : null}
+        </div>
+
+        {t.result && !t.panel && t.result.sql ? <pre style={code}>{t.result.sql}</pre> : null}
+      </div>
+    </article>
+  );
+}
+
+// ------------------------------------------------------------------- the page
+
+export default function ChatwithAgentView({ v }) {
+  return (
+    <>
+      {v.error ? (
+        <div style={{ ...card, background: color.redWash, borderLeft: `3px solid ${color.red}`, padding: pad.body, ...text.body }}>
+          {v.error}
+        </div>
+      ) : null}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: gap.lg }}>
+        {/* left: the dashboard */}
+        <div style={{ flex: '999 1 480px', minWidth: 0 }}>
+          <Board v={v} />
+        </div>
+
+        {/* right: the conversation, scrolling under a pinned composer */}
+        <aside
+          style={{
+            ...card,
+            flex: '1 1 340px',
+            minWidth: '300px',
+            position: 'sticky',
+            // 69px is what the frame takes above main: a 40px breadcrumb bar, its
+            // 1px border, and main's 14px of padding top and bottom. `height`
+            // rather than `maxHeight`, so the column fills the page instead of
+            // shrinking to its content and leaving the composer floating.
+            top: '14px',
+            height: 'calc(100vh - 69px)',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <div style={cardHead}>
+            <span style={{ ...text.strong, flex: '1 1 0' }}>Conversation</span>
+            {v.canClear ? (
+              <button type="button" onClick={v.clear} style={button.link}>Clear</button>
+            ) : null}
+          </div>
+
+          {/* minHeight:0 is what lets a flex child actually scroll: without it the
+              item refuses to shrink below its content and the composer gets pushed
+              out of the bottom of the column on a short viewport. 24px between
+              turns against 8px inside one is what makes a turn read as a block. */}
+          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: pad.body, display: 'flex', flexDirection: 'column', gap: gap.xl }}>
+            {v.empty ? (
+              <div style={text.meta}>
+                Nothing asked yet. A follow-up carries the last five turns, so
+                &ldquo;and 2011?&rdquo; resolves against what you just asked.
+              </div>
+            ) : null}
+            {v.thread.map((t) => (
+              <Fragment key={t.id}>
+                <Turn t={t} />
+              </Fragment>
+            ))}
+          </div>
+
+          {v.followUps.length ? (
+            <div style={{ borderTop: `1px solid ${color.line}`, padding: pad.tight, display: 'flex', flexWrap: 'wrap', gap: gap.xs }}>
+              {v.followUps.map((example) => (
+                <button
+                  key={example}
+                  onClick={() => v.useExample(example)}
+                  disabled={v.running}
+                  style={{ ...button.pill, fontSize: '11px', padding: `2px ${gap.sm}`, ...(v.running ? button.disabled : null) }}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={(e) => { e.preventDefault(); v.submit(); }}
+            style={{
+              borderTop: `1px solid ${color.line}`,
+              padding: pad.body,
+              background: color.wash,
+              borderRadius: `0 0 ${radius.lg} ${radius.lg}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: gap.sm,
+            }}
+          >
+            <input
+              value={v.question}
+              onChange={(e) => v.setQuestion(e.target.value)}
+              placeholder={v.empty ? 'Ask the warehouse a question' : 'Ask a follow-up'}
+              aria-label="Question"
+              style={{
+                border: `1px solid ${color.line}`, borderRadius: radius.md,
+                padding: `${gap.sm} ${gap.md}`, color: color.ink, background: color.surface,
+                outlineColor: color.rust, minWidth: 0, fontSize: '13px',
+              }}
+            />
+            <div style={{ display: 'flex', gap: gap.sm, alignItems: 'center' }}>
+              <select
+                value={v.version}
+                onChange={(e) => v.setVersion(e.target.value)}
+                aria-label="Agent version"
+                style={{
+                  flex: '1 1 0', minWidth: 0, border: `1px solid ${color.line}`,
+                  borderRadius: radius.md, padding: `${gap.xs} ${gap.sm}`,
+                  background: color.surface, color: color.body,
+                }}
+              >
+                {v.versions.map((ver) => (
+                  <option key={ver.id} value={ver.id}>{ver.id} · {ver.label}</option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={!v.canAsk}
+                style={{
+                  ...button.primary,
+                  ...(v.canAsk ? null : button.disabled),
+                  flex: 'none',
+                  padding: `${gap.sm} ${gap.lg}`,
+                  borderRadius: radius.md,
+                }}
+              >
+                {v.askLabel}
+              </button>
+            </div>
+            <div style={text.meta}>{v.carried}</div>
+          </form>
         </aside>
       </div>
     </>
