@@ -50,17 +50,37 @@ CAVEATS = [
     "Returns are stored in the same table as sales, with negative quantity and negative "
     "line_amount. SUM(line_amount) is therefore already net of returns. To get gross sales, "
     "filter WHERE NOT is_return.",
-    "is_return and is_cancellation are not the same: 22,951 lines are returns, 19,494 of those "
-    "are cancellations (invoice_no starting with 'C'). The rest are negative quantities on "
-    "ordinary invoices.",
+    "is_return and is_cancellation differ in line count but not in money. 22,951 lines are "
+    "returns and 19,494 of those are cancellations; the 3,457 that differ all have "
+    "line_amount exactly 0.00, so SUM(line_amount) is -1,526,667.86 under either flag. "
+    "Choose between them on units or line counts, never on value.",
     "unit_price is zero or negative on 6,225 lines (6,220 zero, 5 negative, reaching "
     "-53,594.36). These are adjustments in the source, not clean sales. Note 18 of the "
     "zeros were 0.001 in the source and round to 0.00 under numeric(12,2).",
     "dim_date has 739 rows but only 604 of them appear in fact_sale: 135 calendar days had no "
     "invoices. Joining through dim_date without a filter produces gaps, not zeros.",
-    "Some dim_product rows are bookkeeping, not goods: 'Manual', 'DOTCOM POSTAGE', 'POSTAGE', "
-    "'Adjust bad debt', 'CARRIAGE'. They carry real revenue and will appear in any top-N by "
-    "revenue unless excluded.",
+    "Some dim_product rows are bookkeeping, not goods: 'DOTCOM POSTAGE', 'POSTAGE', "
+    "'CARRIAGE', 'Manual', 'Adjust bad debt', 'AMAZON FEE', 'Bank Charges'. Their net "
+    "totals differ in sign, which changes where they surface: DOTCOM POSTAGE is +322,647 "
+    "and ranks second by revenue overall, POSTAGE is +112,341 at rank eight, while AMAZON "
+    "FEE (-260,764), Adjust bad debt (-147,614), Manual (-82,781) and Bank Charges "
+    "(-35,563) are net negative and never appear in a descending top-N at all -- but they "
+    "do move any total they are left inside. Exclude all of them from product questions "
+    "and say so.",
+    "No invoice mixes sale lines with return lines. All 53,628 invoices are either pure "
+    "sales (41,943) or pure credit notes (11,685). A credit note is filed as its own "
+    "invoice, which means there is no such thing here as a partly returned order, and an "
+    "EXISTS test for 'any returned line on this invoice' is the same as testing whether the "
+    "whole invoice is a credit note.",
+    "fact_sale.country_key and dim_customer.country_key disagree on 399 lines: 13 customers "
+    "ship to more than one country. A per-country figure therefore depends on which of the "
+    "two you join through -- the country on the invoice, or the customer's home country. "
+    "Pick one, and say which.",
+    "Only 41 of the 43 countries have a customer record. Counting countries through "
+    "dim_customer gives 41; counting dim_country gives 43.",
+    "Invoice 573585 holds 1,108 distinct products, and 581219 and 581492 hold 749 and 731. "
+    "Any self-join of fact_sale on invoice_no squares those counts and will not finish "
+    "inside the statement timeout without a narrowing filter first.",
     "Money is GBP. There is no currency column.",
 ]
 

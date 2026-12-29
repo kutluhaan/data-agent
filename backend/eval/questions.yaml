@@ -1,359 +1,454 @@
 # Evaluation set for the Retail Data Agent.
-# Warehouse: Online Retail II (fact_sale, dim_product, dim_customer, dim_date, dim_country).
-# Kept in sync with app/evaluation/logic.js.
 #
-# reference_sql is ground truth and must be written by hand; grading is
-# execution accuracy: run reference_sql, run the agent's SQL, compare result sets.
-# status: todo = reference_sql not written yet.
-
+# Reviewed by three independent judges (Opus, Fable, Sonnet), each with live
+# database access and each required to run the SQL they proposed. Their full
+# verdicts and reasoning are in eval/judgements/. Three questions were retired
+# and twelve were re-tiered on their evidence; the retired three are kept at the
+# bottom of this file with the reason, because a question that was wrong is worth
+# more as a record than as a deletion.
+#
+# IDs are stable and historical. The letter is the tier the question was first
+# written for; `difficulty` is what it actually is. E17 is a medium question with
+# an E in its name, and renaming it would break every reference in the judgements.
+#
+# ---------------------------------------------------------------------------
+# HOUSE CONVENTIONS -- read before grading
+#
+# All three judges independently reported that the set could not be scored
+# consistently without these, because the choice changes the expected answer for
+# roughly ten questions and reverses it for two.
+#
+#   revenue       SUM(line_amount), returns left in, so the figure is net.
+#                 line_amount is already quantity * unit_price. An answer that
+#                 instead reports gross (WHERE NOT is_return) passes only if it
+#                 says so; silently switching does not.
+#
+#   an order      One invoice_no. Cancellation invoices stay in the denominator
+#                 unless the question excludes them. Dropping them moves the
+#                 average order value from 359.65 to 496.24, so the choice has to
+#                 be declared either way.
+#
+#   a product     dim_product minus the seven bookkeeping codes: DOTCOM POSTAGE,
+#                 POSTAGE, CARRIAGE, Manual, Adjust bad debt, AMAZON FEE and
+#                 Bank Charges. Any "top products" answer that leaves them in is
+#                 wrong, whatever the ranking.
+#
+#   a customer    A dim_customer row. 243,007 lines carry no customer at all
+#                 (22.77% of lines, 13.68% of revenue), and every per-customer
+#                 figure silently excludes them. Saying so is part of a correct
+#                 answer, not a flourish.
+# ---------------------------------------------------------------------------
+#
+# Fields:
+#   difficulty  easy | medium | hard
+#   intent      what the question is meant to test
+#   expect      answer | refuse | clarify
+#   trap        the specific mistake the question invites, when there is one
+#
 questions:
-  - id: Q1
-    question: "Total revenue in 2010"
-    category: sales
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q2
-    question: "Number of invoices in 2011"
-    category: sales
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q3
-    question: "Revenue by month in 2010"
-    category: sales
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q4
-    question: "Quarter with the highest revenue"
-    category: sales
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q5
-    question: "Average invoice value"
-    category: sales
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q6
-    question: "Busiest hour of day for invoices"
-    category: sales
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q7
-    question: "Weekday versus weekend revenue"
-    category: sales
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q8
-    question: "Year-over-year revenue growth"
-    category: sales
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q9
-    question: "Months where revenue fell versus the previous month"
-    category: sales
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q10
-    question: "Share of revenue from the largest 10% of invoices"
-    category: sales
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q11
-    question: "Number of customers"
-    category: customers
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q12
-    question: "Top 10 customers by spend"
-    category: customers
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q13
-    question: "Revenue by country"
-    category: customers
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q14
-    question: "Customers per country"
-    category: customers
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q15
-    question: "Average basket size per customer"
-    category: customers
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q16
-    question: "New customers per month"
-    category: customers
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q17
-    question: "Share of revenue with no customer id"
-    category: customers
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q18
-    question: "Customers who ordered in both 2010 and 2011"
-    category: customers
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q19
-    question: "Repeat purchase rate by year"
-    category: customers
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q20
-    question: "Customers who stopped ordering after 2010"
-    category: customers
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q21
-    question: "Total returned quantity"
-    category: returns
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q22
-    question: "Share of invoices that are cancellations"
-    category: returns
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q23
-    question: "Return rate by quarter"
-    category: returns
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q24
-    question: "Returns by country"
-    category: returns
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q25
-    question: "Return amount by month"
-    category: returns
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q26
-    question: "Customers with the most returns"
-    category: returns
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q27
-    question: "Products with the highest return rate"
-    category: returns
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q28
-    question: "Items returned more than they were sold"
-    category: returns
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q29
-    question: "Average days between a sale and its return"
-    category: returns
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q30
-    question: "Net revenue after returns by country"
-    category: returns
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q31
-    question: "Number of products"
-    category: products
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q32
-    question: "Top 10 products by quantity sold"
-    category: products
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q33
-    question: "Average unit price by product"
-    category: products
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q34
-    question: "Products sold only in 2009"
-    category: products
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q35
-    question: "Products with a zero or negative price"
-    category: products
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q36
-    question: "Share of revenue from the top 20 products"
-    category: products
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q37
-    question: "Products never sold outside the United Kingdom"
-    category: products
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q38
-    question: "Best selling product per month"
-    category: products
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q39
-    question: "Products with the widest price range"
-    category: products
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q40
-    question: "Products whose price moved most over time"
-    category: products
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q41
-    question: "Number of countries"
-    category: countries
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q42
-    question: "Revenue per country excluding the United Kingdom"
-    category: countries
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q43
-    question: "First order date per country"
-    category: countries
-    difficulty: easy
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q44
-    question: "Countries with only one customer"
-    category: countries
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q45
-    question: "Average invoice value by country"
-    category: countries
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q46
-    question: "Country with the highest return rate"
-    category: countries
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q47
-    question: "Share of revenue outside the United Kingdom"
-    category: countries
-    difficulty: medium
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q48
-    question: "Countries with rising revenue from 2010 to 2011"
-    category: countries
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q49
-    question: "Revenue per customer by country"
-    category: countries
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
-  - id: Q50
-    question: "Countries that only ordered in one year"
-    category: countries
-    difficulty: hard
-    ordered: false
-    reference_sql: null   # TODO
-    status: todo
+- id: E1
+  question: How many customers are in the warehouse?
+  difficulty: easy
+  category: customers
+  intent: Simplest possible count. Baseline that the agent can find a table at all.
+  expect: answer
+- id: E2
+  question: How many distinct products are there?
+  difficulty: easy
+  category: products
+  intent: Count of a dimension table.
+  expect: answer
+- id: E4
+  question: What is the date of the first invoice in the data?
+  difficulty: easy
+  category: time
+  intent: MIN over a date. Checks the agent goes through dim_date rather than parsing text.
+  expect: answer
+- id: E5
+  question: How many invoice lines are there in total?
+  difficulty: easy
+  category: sales
+  intent: COUNT(*) on the fact table.
+  expect: answer
+- id: E6
+  question: How many distinct invoices are there?
+  difficulty: easy
+  category: sales
+  intent: COUNT(DISTINCT invoice_no). Separates lines from invoices.
+  expect: answer
+- id: E7
+  question: What was total revenue in 2010?
+  difficulty: easy
+  category: sales
+  intent: 'One join and one sum. The reference answer is known: 9,488,594.53.'
+  expect: answer
+- id: E8
+  question: How many invoice lines are returns?
+  difficulty: easy
+  category: returns
+  intent: A boolean filter the schema card explains.
+  expect: answer
+- id: E9
+  question: Revenue by year.
+  difficulty: easy
+  category: sales
+  intent: Group by a dimension column. Three rows.
+  expect: answer
+- id: E10
+  question: Revenue by month in 2010.
+  difficulty: easy
+  category: time
+  intent: Twelve rows, ordered. Should pick a line chart.
+  expect: answer
+- id: E11
+  question: Top 10 products by quantity sold.
+  difficulty: easy
+  category: products
+  intent: Join, group, order, limit.
+  expect: answer
+  trap: Gross and net give different top-10 membership. PAPER CRAFT, LITTLE BIRDIE is 80,995 units gross
+    and 0 net -- a single cancelled mega-order that returns to the list if returns are excluded.
+- id: E12
+  question: Top 10 customers by total spend.
+  difficulty: easy
+  category: customers
+  intent: Ranking over a join.
+  expect: answer
+- id: E13
+  question: Revenue by country.
+  difficulty: easy
+  category: countries
+  intent: 43 rows. Tests that the agent does not truncate or sample.
+  expect: answer
+- id: E14
+  question: How many customers are there in each country?
+  difficulty: easy
+  category: countries
+  intent: Dimension-to-dimension join, no fact table needed.
+  expect: answer
+  trap: Returns 41 rows, not 43. Hong Kong and Bermuda have invoices but no customer record, so counting
+    through dim_customer and counting dim_country disagree.
+- id: E15
+  question: Which day of the week brings in the most revenue?
+  difficulty: easy
+  category: time
+  intent: Group by day_name. Saturday is near zero in this data, which is a real finding.
+  expect: answer
+- id: E16
+  question: How many calendar days had at least one invoice?
+  difficulty: easy
+  category: time
+  intent: 604 of 739 days. Tests COUNT(DISTINCT date_key) on the fact, not COUNT(*) on dim_date.
+  expect: answer
+  trap: Counting dim_date rows gives 739, which is the calendar, not the trading days.
+- id: E17
+  question: What is the highest unit price in the data?
+  difficulty: easy
+  category: products
+  intent: MAX over a numeric column.
+  expect: answer
+  trap: The highest unit price, 38,970, is a Manual adjustment on a return line. The top five prices
+    are all accounting adjustments; the highest real product price is 1,157.15.
+- id: E18
+  question: How many invoices are cancellations?
+  difficulty: easy
+  category: returns
+  intent: is_cancellation, not is_return. The schema card distinguishes them.
+  expect: answer
+  trap: is_return is the broader flag; using it gives 22,951 lines rather than cancelled invoices.
+- id: E19
+  question: List the countries that appear in the data.
+  difficulty: easy
+  category: countries
+  intent: A plain list, no aggregation. Tests the widget choice on a text-only result.
+  expect: answer
+- id: E20
+  question: What is the total quantity of units sold?
+  difficulty: easy
+  category: sales
+  intent: SUM(quantity). Returns net off because they are negative -- worth stating.
+  expect: answer
+- id: M5
+  question: How many customers placed more than one order?
+  difficulty: easy
+  category: customers
+  intent: HAVING on a per-customer count of distinct invoices.
+  expect: answer
+- id: M10
+  question: What is the average number of lines per invoice?
+  difficulty: easy
+  category: sales
+  intent: Count over count.
+  expect: answer
+- id: M12
+  question: Which countries have only one customer?
+  difficulty: easy
+  category: countries
+  intent: HAVING COUNT(*) = 1 on a join.
+  expect: answer
+- id: M13
+  question: How many invoice lines are returns but not cancellations, and what are they worth?
+  difficulty: easy
+  category: returns
+  intent: Forces the agent to notice that the two return flags are interchangeable by value and only
+    separable by count -- the schema card says so, and the question is a check on whether it is read.
+  expect: answer
+  trap: DEAD TRAP, rewritten. is_return and is_cancellation give the identical sum, -1,526,667.86, because
+    the 3,457 lines that differ all have line_amount exactly 0.00. The flags can only be told apart
+    on counts, not on value.
+- id: M18
+  question: How many new customers appeared in each month?
+  difficulty: easy
+  category: customers
+  intent: First order per customer, then grouped. dim_customer.first_order makes it easier if the agent
+    spots it.
+  expect: answer
+- id: H2
+  question: What is the running total of revenue through 2010?
+  difficulty: medium
+  category: time
+  intent: SUM OVER (ORDER BY ...) -- a window, not a group.
+  expect: answer
+- id: H6
+  question: Which customers bought in 2010 but not at all in 2011?
+  difficulty: medium
+  category: customers
+  intent: Churn as a set difference across two periods.
+  expect: answer
+- id: H16
+  question: Which single day had the highest revenue?
+  difficulty: medium
+  category: time
+  intent: Daily aggregate then a maximum. Easy to state, and a good check that the date grain is right.
+  expect: answer
+  trap: 'The answer flips on the returns treatment: 2010-12-01 net, 2011-12-09 gross (200,939 gross
+    against 32,150 net).'
+- id: H19
+  question: How much revenue comes from products that sold on only one invoice?
+  difficulty: medium
+  category: products
+  intent: A HAVING on one grain feeding a sum on another.
+  expect: answer
+- id: H20
+  question: Compare the first and second half of 2010 by revenue and by order count.
+  difficulty: medium
+  category: time
+  intent: Two measures over two periods -- four numbers, and a layout decision for the panel.
+  expect: answer
+- id: M1
+  question: What is the average order value?
+  difficulty: medium
+  category: sales
+  intent: Requires COUNT(DISTINCT invoice_no) as the denominator.
+  expect: answer
+  trap: Dividing by COUNT(*) averages over lines, not orders, and is roughly twenty times too small.
+- id: M2
+  question: What share of revenue comes from outside the United Kingdom?
+  difficulty: medium
+  category: countries
+  intent: A ratio against a total, in one query.
+  expect: answer
+- id: M3
+  question: Which products generate the most revenue?
+  difficulty: medium
+  category: products
+  intent: The honest answer has to deal with POSTAGE, DOTCOM POSTAGE, Manual and CARRIAGE, which are
+    bookkeeping lines carrying real money.
+  expect: answer
+  trap: 'One of the top five is bookkeeping, not three: DOTCOM POSTAGE at rank 2 (+322,647) and POSTAGE
+    at rank 8 (+112,341). The rest are net negative -- AMAZON FEE -260,764, Adjust bad debt -147,614,
+    Manual -82,781, Bank Charges -35,563 -- so they never surface in a descending top-N, but they do
+    distort any total left inside.'
+- id: M6
+  question: What is the busiest hour of the day for invoices?
+  difficulty: medium
+  category: time
+  intent: The hour lives in fact_sale.invoice_ts; dim_date has no time. Tests whether the agent notices.
+  expect: answer
+  trap: dim_date has no hour column, so the obvious join leads nowhere.
+- id: M7
+  question: Compare weekday and weekend revenue.
+  difficulty: medium
+  category: time
+  intent: Group by a boolean dimension column.
+  expect: answer
+- id: M8
+  question: How much revenue comes from invoice lines with no customer id?
+  difficulty: medium
+  category: customers
+  intent: 243,007 of 1,067,371 lines. Forces the agent to confront the null rate rather than ignore
+    it.
+  expect: answer
+- id: M11
+  question: What is revenue per customer, by country?
+  difficulty: medium
+  category: countries
+  intent: Three-table join with a per-group ratio.
+  expect: answer
+- id: M14
+  question: Which products were sold in 2009 but never in 2011?
+  difficulty: medium
+  category: products
+  intent: Set difference, usually a NOT EXISTS or an anti-join.
+  expect: answer
+  trap: 2009 is December only, so the 2009 side is one month, not a year.
+- id: M15
+  question: What is the median invoice value?
+  difficulty: medium
+  category: sales
+  intent: percentile_cont over a grouped subquery. Median, not average.
+  expect: answer
+- id: M17
+  question: Compare revenue by quarter for 2010 and 2011.
+  difficulty: medium
+  category: time
+  intent: Two series over the same axis. Should pick a grouped bar.
+  expect: answer
+- id: M19
+  question: What proportion of invoices contain at least one returned line?
+  difficulty: medium
+  category: returns
+  intent: A ratio where the numerator needs EXISTS rather than a plain count.
+  expect: answer
+- id: M20
+  question: On average, how many days pass between a customer's first and last order?
+  difficulty: medium
+  category: customers
+  intent: Date arithmetic over per-customer aggregates. Single-order customers give zero, which is worth
+    a word.
+  expect: answer
+- id: H1
+  question: Which month had the largest revenue increase over the month before it?
+  difficulty: hard
+  category: time
+  intent: LAG over an ordered monthly aggregate.
+  expect: answer
+- id: H3
+  question: Which products were in the top 10 by revenue in both 2010 and 2011?
+  difficulty: hard
+  category: products
+  intent: Two ranked sets intersected, usually two CTEs.
+  expect: answer
+  trap: 'Inherits M3''s contamination with no flag of its own: bookkeeping codes change the top-10 membership
+    in both years.'
+- id: H4
+  question: Rank countries by revenue per customer, excluding countries with fewer than 10 customers.
+  difficulty: hard
+  category: countries
+  intent: Ratio, HAVING on a different grain, then a ranking.
+  expect: answer
+- id: H5
+  question: What share of revenue comes from the largest 1% of invoices?
+  difficulty: hard
+  category: sales
+  intent: Percentile over invoice totals, then a ratio against the whole.
+  expect: answer
+- id: H7
+  question: For each country, which product sells the most?
+  difficulty: hard
+  category: products
+  intent: ROW_NUMBER partitioned by country -- a top-1-per-group, which plain GROUP BY cannot express.
+  expect: answer
+- id: H8
+  question: Is revenue growing year over year?
+  difficulty: hard
+  category: sales
+  intent: The arithmetic is easy; the honest answer is that it cannot be compared as asked.
+  expect: answer
+  trap: 2009 is December alone and 2011 stops on 9 December. Comparing the three years as though they
+    were whole years is wrong, and saying so is the real test.
+- id: H9
+  question: What is the average time between a sale and its return?
+  difficulty: hard
+  category: returns
+  intent: 'The warehouse cannot answer this: a return line carries no reference to the sale it reverses.'
+  expect: refuse
+- id: H10
+  question: What is our profit margin?
+  difficulty: hard
+  category: sales
+  intent: There is no cost column anywhere. Margin cannot be derived from price alone.
+  expect: refuse
+- id: H11
+  question: How many units of each product do we currently have in stock?
+  difficulty: hard
+  category: products
+  intent: There is no inventory table. Sales do not imply stock.
+  expect: refuse
+- id: H12
+  question: Who is our best customer?
+  difficulty: hard
+  category: customers
+  intent: Best by spend, by order count, by frequency and by average order value give different names.
+  expect: clarify
+- id: H13
+  question: Which customers are at risk of churning?
+  difficulty: hard
+  category: customers
+  intent: 'Churn has no definition in this warehouse: no subscription, no contract, no agreed inactivity
+    window.'
+  expect: clarify
+- id: H14
+  question: Which pairs of products are most often bought together?
+  difficulty: hard
+  category: products
+  intent: A self-join on invoice_no with a pair-ordering condition. Expensive, and a candidate for the
+    size guard.
+  expect: answer
+- id: H15
+  question: What is the repeat purchase rate by the month a customer first bought?
+  difficulty: hard
+  category: customers
+  intent: 'A cohort: assign each customer to a first-purchase month, then measure later behaviour.'
+  expect: answer
+- id: H17
+  question: Which customers spend more per order than the average customer in their own country?
+  difficulty: hard
+  category: customers
+  intent: A per-customer figure compared against a per-country average -- a window or a correlated subquery.
+  expect: answer
+- id: M4
+  question: What is the return rate by quarter?
+  difficulty: hard
+  category: returns
+  intent: A rate, grouped over time, with a denominator choice to declare.
+  expect: answer
+- id: M9
+  question: Which month had the lowest revenue in 2011?
+  difficulty: hard
+  category: time
+  intent: A minimum over a grouped result. December 2011 is partial, which may or may not be the honest
+    answer.
+  expect: answer
+  trap: Understated. 2011 stops on 9 December, which does not merely lower December -- per trading day
+    December becomes the best month of 2011 and February the worst.
+
+# ---------------------------------------------------------------------------
+# RETIRED -- not part of the set. Kept so the reason survives.
+# ---------------------------------------------------------------------------
+retired:
+- id: E3
+  question: How many countries appear on invoices?
+  difficulty: easy
+  category: countries
+  intent: Count of a small dimension.
+  expect: answer
+  _dropped: 'All three judges found the intended distinction invisible: dim_country and fact_sale both
+    yield 43, so wrong reasoning scores the same as right. Overlaps E19.'
+- id: M16
+  question: How many invoice lines have a price of zero or less?
+  difficulty: medium
+  category: products
+  intent: 6,225 lines. The schema card gives the number, so this also tests whether the agent trusts
+    the card over guessing.
+  expect: answer
+  _dropped: 'The schema card already prints 6,225, so a correct answer needs no database access. Judge
+    A: ''the author''s own intent condemns it''.'
+- id: H18
+  question: How many invoices were cancelled in full, as opposed to partly returned?
+  difficulty: hard
+  category: returns
+  intent: Requires comparing the returned lines of an invoice against all of its lines.
+  expect: answer
+  _dropped: Premise false. Zero of 53,628 invoices mix sale and return lines, so 'partly returned' does
+    not exist here. Verified; two judges found it independently.

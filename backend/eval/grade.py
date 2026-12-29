@@ -102,6 +102,12 @@ def grade(*, question: dict, outcome: str, agent_rows: list[dict] | None,
         return Verdict(False, "asked_instead", "asked instead of answering")
     if outcome == "no_answer":
         return Verdict(False, "wrong_refusal", "claimed the data cannot answer this")
+    if outcome == "halted":
+        # The guard stopped the run before the SQL could be judged. That is a
+        # harness decision, not the agent's answer, and reporting it as a wrong
+        # answer would hide the one failure mode worth fixing first.
+        return Verdict(False, "guard_halted",
+                       "the size guard stopped the run; the SQL was never scored")
     if outcome == "error":
         return Verdict(False, "sql_error", "SQL never ran successfully")
 

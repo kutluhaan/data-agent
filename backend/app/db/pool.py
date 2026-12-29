@@ -161,6 +161,20 @@ class Estimate:
 
 
 def _level_and_message(rows: int, memory_mb: float, cost: float, scan: str) -> tuple[str, str]:
+    """Decide on memory; mention cost but never gate on it.
+
+    Cost used to raise the level too, and that was wrong. The planner's cost is a
+    poor predictor of time -- measured here it ranged from 1.6 to 18.1 ms per
+    1,000 units, and one query planned at 1,144,401 finished in 2.28 seconds, an
+    overstatement of about 500x. Gating on it stopped perfectly ordinary queries:
+    "the busiest hour of the day" needs 29.7 MB and was refused outright because
+    it planned at 200,905.
+
+    Memory is the resource that actually runs out, and the 15 second statement
+    timeout already deals with a query that genuinely will not finish. So the
+    level follows memory alone, and an expensive-looking plan only adds a
+    sentence to the message.
+    """
     refuse_mb = _setting("sql_refuse_mb")
     confirm_mb = _setting("sql_confirm_mb")
     warn_cost = _setting("sql_warn_cost")
@@ -173,19 +187,19 @@ def _level_and_message(rows: int, memory_mb: float, cost: float, scan: str) -> t
             f"or rank it with ORDER BY and LIMIT, and ask again."
         )
 
-    reasons: list[str] = []
     if memory_mb > confirm_mb:
-        reasons.append(f"about {rows:,} rows, roughly {memory_mb:,.0f} MB")
-    if cost >= heavy_cost:
-        reasons.append("it may exceed the 15 second limit and be cancelled")
-    elif cost >= warn_cost:
-        reasons.append("it may take several seconds")
-    if not reasons:
-        return "free", ""
+        note = ""
+        if cost >= heavy_cost:
+            note = " It may also exceed the 15 second limit and be cancelled."
+        elif cost >= warn_cost:
+            note = " It may also take several seconds."
+        hint = " A grouped query is usually the better question here." if rows > 100_000 else ""
+        return "confirm", (
+            f"This analysis is heavy: about {rows:,} rows, roughly {memory_mb:,.0f} MB. "
+            f"Plan: {scan}.{note}{hint}"
+        )
 
-    detail = "; ".join(reasons)
-    hint = " A grouped query is usually the better question here." if rows > 100_000 else ""
-    return "confirm", f"This analysis is heavy: {detail}. Plan: {scan}.{hint}"
+    return "free", ""
 
 
 def explain(sql: str) -> Estimate:
