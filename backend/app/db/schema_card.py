@@ -1,0 +1,169 @@
+"""Render the schema card the agent sees before writing any SQL.
+
+The card is built from app/data/profile.json, which backend/etl/profile_schema.py
+measures over every row. That matters more here than in a clean benchmark: this is
+real retail data, and most wrong answers on it come from not knowing the mess --
+that 22.77% of lines carry no customer, that returns are negative quantities, that
+some prices are below zero. Those facts are in the card, not left to be guessed.
+
+The card is the cached prefix of every request, so it must be byte-stable: no
+timestamps, no dict ordering that can shift between runs.
+"""
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+PROFILE_PATH = Path(__file__).resolve().parents[3] / "app" / "data" / "profile.json"
+
+TABLE_NOTES = {
+    "fact_sale": "One row per invoice line. Every measure starts here.",
+    "dim_product": "One row per stock code. Description is whatever was typed on the invoice.",
+    "dim_customer": "One row per customer number. Many invoice lines have no customer at all.",
+    "dim_date": "One row per calendar day in the range, whether or not anything sold.",
+    "dim_country": "Destination country written on the invoice.",
+}
+
+COLUMN_NOTES = {
+    ("fact_sale", "invoice_no"): "invoice that groups the lines; starts with 'C' when cancelled",
+    ("fact_sale", "invoice_ts"): "exact timestamp of the invoice",
+    ("fact_sale", "quantity"): "units on the line; NEGATIVE on returns and cancellations",
+    ("fact_sale", "unit_price"): "price per unit in GBP; can be zero or negative in the source",
+    ("fact_sale", "line_amount"): "quantity * unit_price, in GBP; already computed",
+    ("fact_sale", "is_return"): "true when the line is a return or a cancellation",
+    ("fact_sale", "is_cancellation"): "true only when invoice_no starts with 'C'",
+    ("dim_product", "stock_code"): "retailer stock code",
+    ("dim_product", "description"): "product name as typed; some are not products (see caveats)",
+    ("dim_product", "times_sold"): "number of invoice lines for this code",
+    ("dim_product", "avg_unit_price"): "mean price across lines with a positive price",
+    ("dim_customer", "customer_id"): "retailer customer number",
+    ("dim_customer", "n_invoices"): "distinct invoices this customer placed",
+    ("dim_date", "date_key"): "YYYYMMDD",
+    ("dim_date", "is_weekend"): "true for Saturday and Sunday",
+}
+
+# Facts an LLM cannot infer from column names and will get wrong without being told.
+CAVEATS = [
+    "fact_sale.customer_key is NULL on 243,007 of 1,067,371 lines (22.77%). Any per-customer "
+    "figure silently drops those lines, so say so when you report one.",
+    "Returns are stored in the same table as sales, with negative quantity and negative "
+    "line_amount. SUM(line_amount) is therefore already net of returns. To get gross sales, "
+    "filter WHERE NOT is_return.",
+    "is_return and is_cancellation are not the same: 22,951 lines are returns, 19,494 of those "
+    "are cancellations (invoice_no starting with 'C'). The rest are negative quantities on "
+    "ordinary invoices.",
+    "unit_price is zero or negative on 6,225 lines (6,220 zero, 5 negative, reaching "
+    "-53,594.36). These are adjustments in the source, not clean sales. Note 18 of the "
+    "zeros were 0.001 in the source and round to 0.00 under numeric(12,2).",
+    "dim_date has 739 rows but only 604 of them appear in fact_sale: 135 calendar days had no "
+    "invoices. Joining through dim_date without a filter produces gaps, not zeros.",
+    "Some dim_product rows are bookkeeping, not goods: 'Manual', 'DOTCOM POSTAGE', 'POSTAGE', "
+    "'Adjust bad debt', 'CARRIAGE'. They carry real revenue and will appear in any top-N by "
+    "revenue unless excluded.",
+    "Money is GBP. There is no currency column.",
+]
+
+RULES = [
+    "PostgreSQL 17 dialect.",
+    "SELECT only. No INSERT, UPDATE, DELETE, DROP, CREATE, ALTER, GRANT, or multiple statements.",
+    "Never read pg_catalog or information_schema.",
+    "Always qualify a time filter through dim_date (year, quarter, month, date), not by "
+    "slicing invoice_ts as text.",
+    "Aggregate or rank; do not return a raw line listing. Results are never truncated, "
+    "so the size is decided before the query runs: over ~200 MB the user is asked first, "
+    "and over 1 GB it is refused and you are told to narrow it.",
+    "Add an explicit LIMIT when the question implies a top-N, and an ORDER BY with it. "
+    "A LIMIT without ORDER BY returns an arbitrary slice.",
+    "Name every output column with a readable snake_case alias.",
+]
+
+_TYPE = {
+    "integer": "integer", "bigint": "bigint", "numeric": "numeric", "text": "text",
+    "date": "date", "timestamp without time zone": "timestamp", "boolean": "boolean",
+}
+
+
+@lru_cache(maxsize=1)
+def _profile() -> dict:
+    if not PROFILE_PATH.exists():
+        raise FileNotFoundError(
+            f"{PROFILE_PATH} is missing. Run: python backend/etl/profile_schema.py"
+        )
+    return json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+
+
+def _column_line(table: str, col: dict) -> str:
+    bits: list[str] = []
+
+    note = COLUMN_NOTES.get((table, col["name"]))
+    if note:
+        bits.append(note)
+    if col.get("fk"):
+        bits.append(f"-> {col['fk']}")
+    if col["null_pct"]:
+        bits.append(f"{col['null_pct']}% null")
+    if "min" in col and col["min"] is not None:
+        bits.append(f"range {col['min']} .. {col['max']}")
+    if col.get("top"):
+        shown = ", ".join(f"{t['v']} ({t['n']:,})" for t in col["top"])
+        bits.append(f"values {shown}")
+    if not bits:
+        bits.append(f"{col['distinct']:,} distinct")
+
+    return f"  {col['name']:<16} {_TYPE.get(col['type'], col['type']):<10} {'; '.join(bits)}"
+
+
+def render(include_samples: bool = False) -> str:
+    """The full schema card. Stable across runs so it can be cached as a prefix."""
+    profile = _profile()
+    tables = profile["tables"]
+    order = ["fact_sale", "dim_product", "dim_customer", "dim_date", "dim_country"]
+    order += [name for name in sorted(tables) if name not in order]
+
+    out: list[str] = [
+        "# Warehouse: Online Retail II",
+        "Real invoice lines from a UK online retailer, 1 Dec 2009 to 9 Dec 2011.",
+        "Star schema: one fact table joined to four dimensions.",
+        "",
+        "## Tables",
+    ]
+
+    for name in order:
+        info = tables[name]
+        out.append("")
+        out.append(f"### {name} -- {info['rows']:,} rows ({info['kind']})")
+        note = TABLE_NOTES.get(name)
+        if note:
+            out.append(note)
+        for col in info["columns"]:
+            out.append(_column_line(name, col))
+        if include_samples and info["sample"]:
+            first = info["sample"][0]
+            out.append("  example row: " + ", ".join(f"{k}={v!r}" for k, v in first.items()))
+
+    out += ["", "## Joins"]
+    for fk in sorted(profile["fks"], key=lambda f: (f["src"], f["col"])):
+        out.append(f"  {fk['src']}.{fk['col']} = {fk['tgt']}.{fk['col']}")
+
+    out += ["", "## What this data does to a careless query"]
+    out += [f"- {line}" for line in CAVEATS]
+
+    out += ["", "## Rules"]
+    out += [f"- {line}" for line in RULES]
+
+    return "\n".join(out)
+
+
+def table_names() -> set[str]:
+    """Allow-list handed to the SQL guard."""
+    return set(_profile()["tables"])
+
+
+if __name__ == "__main__":
+    card = render()
+    print(card)
+    print(
+        f"\n--- {len(card):,} chars, {len(card.split())} words, "
+        f"~{len(card) // 4:,} tokens (rough) ---"
+    )

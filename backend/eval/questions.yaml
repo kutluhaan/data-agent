@@ -1,0 +1,359 @@
+# Evaluation set for the Retail Data Agent.
+# Warehouse: Online Retail II (fact_sale, dim_product, dim_customer, dim_date, dim_country).
+# Kept in sync with app/evaluation/logic.js.
+#
+# reference_sql is ground truth and must be written by hand; grading is
+# execution accuracy: run reference_sql, run the agent's SQL, compare result sets.
+# status: todo = reference_sql not written yet.
+
+questions:
+  - id: Q1
+    question: "Total revenue in 2010"
+    category: sales
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q2
+    question: "Number of invoices in 2011"
+    category: sales
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q3
+    question: "Revenue by month in 2010"
+    category: sales
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q4
+    question: "Quarter with the highest revenue"
+    category: sales
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q5
+    question: "Average invoice value"
+    category: sales
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q6
+    question: "Busiest hour of day for invoices"
+    category: sales
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q7
+    question: "Weekday versus weekend revenue"
+    category: sales
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q8
+    question: "Year-over-year revenue growth"
+    category: sales
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q9
+    question: "Months where revenue fell versus the previous month"
+    category: sales
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q10
+    question: "Share of revenue from the largest 10% of invoices"
+    category: sales
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q11
+    question: "Number of customers"
+    category: customers
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q12
+    question: "Top 10 customers by spend"
+    category: customers
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q13
+    question: "Revenue by country"
+    category: customers
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q14
+    question: "Customers per country"
+    category: customers
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q15
+    question: "Average basket size per customer"
+    category: customers
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q16
+    question: "New customers per month"
+    category: customers
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q17
+    question: "Share of revenue with no customer id"
+    category: customers
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q18
+    question: "Customers who ordered in both 2010 and 2011"
+    category: customers
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q19
+    question: "Repeat purchase rate by year"
+    category: customers
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q20
+    question: "Customers who stopped ordering after 2010"
+    category: customers
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q21
+    question: "Total returned quantity"
+    category: returns
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q22
+    question: "Share of invoices that are cancellations"
+    category: returns
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q23
+    question: "Return rate by quarter"
+    category: returns
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q24
+    question: "Returns by country"
+    category: returns
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q25
+    question: "Return amount by month"
+    category: returns
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q26
+    question: "Customers with the most returns"
+    category: returns
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q27
+    question: "Products with the highest return rate"
+    category: returns
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q28
+    question: "Items returned more than they were sold"
+    category: returns
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q29
+    question: "Average days between a sale and its return"
+    category: returns
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q30
+    question: "Net revenue after returns by country"
+    category: returns
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q31
+    question: "Number of products"
+    category: products
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q32
+    question: "Top 10 products by quantity sold"
+    category: products
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q33
+    question: "Average unit price by product"
+    category: products
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q34
+    question: "Products sold only in 2009"
+    category: products
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q35
+    question: "Products with a zero or negative price"
+    category: products
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q36
+    question: "Share of revenue from the top 20 products"
+    category: products
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q37
+    question: "Products never sold outside the United Kingdom"
+    category: products
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q38
+    question: "Best selling product per month"
+    category: products
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q39
+    question: "Products with the widest price range"
+    category: products
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q40
+    question: "Products whose price moved most over time"
+    category: products
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q41
+    question: "Number of countries"
+    category: countries
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q42
+    question: "Revenue per country excluding the United Kingdom"
+    category: countries
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q43
+    question: "First order date per country"
+    category: countries
+    difficulty: easy
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q44
+    question: "Countries with only one customer"
+    category: countries
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q45
+    question: "Average invoice value by country"
+    category: countries
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q46
+    question: "Country with the highest return rate"
+    category: countries
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q47
+    question: "Share of revenue outside the United Kingdom"
+    category: countries
+    difficulty: medium
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q48
+    question: "Countries with rising revenue from 2010 to 2011"
+    category: countries
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q49
+    question: "Revenue per customer by country"
+    category: countries
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo
+  - id: Q50
+    question: "Countries that only ordered in one year"
+    category: countries
+    difficulty: hard
+    ordered: false
+    reference_sql: null   # TODO
+    status: todo

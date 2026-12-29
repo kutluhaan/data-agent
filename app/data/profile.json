@@ -1,0 +1,839 @@
+{
+ "tables": {
+  "dim_country": {
+   "rows": 43,
+   "kind": "dimension",
+   "columns": [
+    {
+     "name": "country_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 43,
+     "fk": "",
+     "min": 1,
+     "max": 43
+    },
+    {
+     "name": "country",
+     "type": "text",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 43,
+     "fk": ""
+    }
+   ],
+   "sample": [
+    {
+     "country_key": 1,
+     "country": "Australia"
+    },
+    {
+     "country_key": 2,
+     "country": "Austria"
+    },
+    {
+     "country_key": 3,
+     "country": "Bahrain"
+    },
+    {
+     "country_key": 4,
+     "country": "Belgium"
+    },
+    {
+     "country_key": 5,
+     "country": "Bermuda"
+    },
+    {
+     "country_key": 6,
+     "country": "Brazil"
+    },
+    {
+     "country_key": 7,
+     "country": "Canada"
+    },
+    {
+     "country_key": 8,
+     "country": "Channel Islands"
+    }
+   ]
+  },
+  "dim_customer": {
+   "rows": 5942,
+   "kind": "dimension",
+   "columns": [
+    {
+     "name": "customer_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5942,
+     "fk": "",
+     "min": 1,
+     "max": 5942
+    },
+    {
+     "name": "customer_id",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5942,
+     "fk": "",
+     "min": 12346,
+     "max": 18287
+    },
+    {
+     "name": "first_order",
+     "type": "timestamp without time zone",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5811,
+     "fk": "",
+     "min": "2009-12-01 07:45:00",
+     "max": "2011-12-09 12:16:00"
+    },
+    {
+     "name": "last_order",
+     "type": "timestamp without time zone",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5796,
+     "fk": "",
+     "min": "2009-12-01 09:55:00",
+     "max": "2011-12-09 12:50:00"
+    },
+    {
+     "name": "n_invoices",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 101,
+     "fk": "",
+     "min": 1,
+     "max": 510
+    },
+    {
+     "name": "country_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 41,
+     "fk": "",
+     "min": 1,
+     "max": 43
+    }
+   ],
+   "sample": [
+    {
+     "customer_key": 1,
+     "customer_id": 12346,
+     "first_order": "2009-12-14 08:34:00",
+     "last_order": "2011-01-18 10:17:00",
+     "n_invoices": 17,
+     "country_key": 41
+    },
+    {
+     "customer_key": 2,
+     "customer_id": 12347,
+     "first_order": "2010-10-31 14:20:00",
+     "last_order": "2011-12-07 15:52:00",
+     "n_invoices": 8,
+     "country_key": 19
+    },
+    {
+     "customer_key": 3,
+     "customer_id": 12348,
+     "first_order": "2010-09-27 14:59:00",
+     "last_order": "2011-09-25 13:13:00",
+     "n_invoices": 5,
+     "country_key": 14
+    },
+    {
+     "customer_key": 4,
+     "customer_id": 12349,
+     "first_order": "2009-12-04 12:49:00",
+     "last_order": "2011-11-21 09:51:00",
+     "n_invoices": 5,
+     "country_key": 21
+    },
+    {
+     "customer_key": 5,
+     "customer_id": 12350,
+     "first_order": "2011-02-02 16:01:00",
+     "last_order": "2011-02-02 16:01:00",
+     "n_invoices": 1,
+     "country_key": 29
+    },
+    {
+     "customer_key": 6,
+     "customer_id": 12351,
+     "first_order": "2010-11-29 15:23:00",
+     "last_order": "2010-11-29 15:23:00",
+     "n_invoices": 1,
+     "country_key": 42
+    },
+    {
+     "customer_key": 7,
+     "customer_id": 12352,
+     "first_order": "2010-11-12 10:20:00",
+     "last_order": "2011-11-03 14:37:00",
+     "n_invoices": 13,
+     "country_key": 29
+    },
+    {
+     "customer_key": 8,
+     "customer_id": 12353,
+     "first_order": "2010-10-27 12:44:00",
+     "last_order": "2011-05-19 17:47:00",
+     "n_invoices": 2,
+     "country_key": 3
+    }
+   ]
+  },
+  "dim_date": {
+   "rows": 739,
+   "kind": "dimension",
+   "columns": [
+    {
+     "name": "date_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 739,
+     "fk": "",
+     "min": 20091201,
+     "max": 20111209
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 739,
+     "fk": "",
+     "min": "2009-12-01",
+     "max": "2011-12-09"
+    },
+    {
+     "name": "year",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 3,
+     "fk": "",
+     "min": 2009,
+     "max": 2011
+    },
+    {
+     "name": "quarter",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 4,
+     "fk": "",
+     "min": 1,
+     "max": 4
+    },
+    {
+     "name": "month",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12,
+     "fk": "",
+     "min": 1,
+     "max": 12
+    },
+    {
+     "name": "month_name",
+     "type": "text",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 12,
+     "fk": "",
+     "top": [
+      {
+       "v": "December",
+       "n": 71
+      },
+      {
+       "v": "August",
+       "n": 62
+      },
+      {
+       "v": "March",
+       "n": 62
+      },
+      {
+       "v": "July",
+       "n": 62
+      }
+     ]
+    },
+    {
+     "name": "day_of_month",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 31,
+     "fk": "",
+     "min": 1,
+     "max": 31
+    },
+    {
+     "name": "day_name",
+     "type": "text",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 7,
+     "fk": "",
+     "top": [
+      {
+       "v": "Thursday",
+       "n": 106
+      },
+      {
+       "v": "Friday",
+       "n": 106
+      },
+      {
+       "v": "Tuesday",
+       "n": 106
+      },
+      {
+       "v": "Wednesday",
+       "n": 106
+      }
+     ]
+    },
+    {
+     "name": "week_of_year",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 53,
+     "fk": "",
+     "min": 1,
+     "max": 53
+    },
+    {
+     "name": "is_weekend",
+     "type": "boolean",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2,
+     "fk": "",
+     "top": [
+      {
+       "v": false,
+       "n": 529
+      },
+      {
+       "v": true,
+       "n": 210
+      }
+     ]
+    }
+   ],
+   "sample": [
+    {
+     "date_key": 20091201,
+     "date": "2009-12-01",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 1,
+     "day_name": "Tuesday",
+     "week_of_year": 49,
+     "is_weekend": false
+    },
+    {
+     "date_key": 20091202,
+     "date": "2009-12-02",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 2,
+     "day_name": "Wednesday",
+     "week_of_year": 49,
+     "is_weekend": false
+    },
+    {
+     "date_key": 20091203,
+     "date": "2009-12-03",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 3,
+     "day_name": "Thursday",
+     "week_of_year": 49,
+     "is_weekend": false
+    },
+    {
+     "date_key": 20091204,
+     "date": "2009-12-04",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 4,
+     "day_name": "Friday",
+     "week_of_year": 49,
+     "is_weekend": false
+    },
+    {
+     "date_key": 20091205,
+     "date": "2009-12-05",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 5,
+     "day_name": "Saturday",
+     "week_of_year": 49,
+     "is_weekend": true
+    },
+    {
+     "date_key": 20091206,
+     "date": "2009-12-06",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 6,
+     "day_name": "Sunday",
+     "week_of_year": 49,
+     "is_weekend": true
+    },
+    {
+     "date_key": 20091207,
+     "date": "2009-12-07",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 7,
+     "day_name": "Monday",
+     "week_of_year": 50,
+     "is_weekend": false
+    },
+    {
+     "date_key": 20091208,
+     "date": "2009-12-08",
+     "year": 2009,
+     "quarter": 4,
+     "month": 12,
+     "month_name": "December",
+     "day_of_month": 8,
+     "day_name": "Tuesday",
+     "week_of_year": 50,
+     "is_weekend": false
+    }
+   ]
+  },
+  "dim_product": {
+   "rows": 5131,
+   "kind": "dimension",
+   "columns": [
+    {
+     "name": "product_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5131,
+     "fk": "",
+     "min": 1,
+     "max": 5131
+    },
+    {
+     "name": "stock_code",
+     "type": "text",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5131,
+     "fk": ""
+    },
+    {
+     "name": "first_sold",
+     "type": "timestamp without time zone",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2079,
+     "fk": "",
+     "min": "2009-12-01 07:45:00",
+     "max": "2011-12-09 09:15:00"
+    },
+    {
+     "name": "last_sold",
+     "type": "timestamp without time zone",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2455,
+     "fk": "",
+     "min": "2009-12-01 11:44:00",
+     "max": "2011-12-09 12:50:00"
+    },
+    {
+     "name": "times_sold",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 914,
+     "fk": "",
+     "min": 1,
+     "max": 5930
+    },
+    {
+     "name": "avg_unit_price",
+     "type": "numeric",
+     "nulls": 371,
+     "null_pct": 7.23,
+     "distinct": 1136,
+     "fk": "",
+     "min": 0.04,
+     "max": 11062.06
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "nulls": 353,
+     "null_pct": 6.88,
+     "distinct": 4749,
+     "fk": ""
+    }
+   ],
+   "sample": [
+    {
+     "product_key": 1,
+     "stock_code": "10002",
+     "first_sold": "2009-12-01 09:08:00",
+     "last_sold": "2011-04-28 15:05:00",
+     "times_sold": 400,
+     "avg_unit_price": 0.98,
+     "description": "INFLATABLE POLITICAL GLOBE "
+    },
+    {
+     "product_key": 2,
+     "stock_code": "10002R",
+     "first_sold": "2009-12-02 14:43:00",
+     "last_sold": "2010-01-25 17:36:00",
+     "times_sold": 3,
+     "avg_unit_price": 5.13,
+     "description": "ROBOT PENCIL SHARPNER"
+    },
+    {
+     "product_key": 3,
+     "stock_code": "10080",
+     "first_sold": "2009-12-02 16:02:00",
+     "last_sold": "2011-11-21 17:04:00",
+     "times_sold": 31,
+     "avg_unit_price": 0.5,
+     "description": "GROOVY CACTUS INFLATABLE"
+    },
+    {
+     "product_key": 4,
+     "stock_code": "10109",
+     "first_sold": "2009-12-03 12:31:00",
+     "last_sold": "2010-02-04 13:47:00",
+     "times_sold": 2,
+     "avg_unit_price": 0.42,
+     "description": "BENDY COLOUR PENCILS"
+    },
+    {
+     "product_key": 5,
+     "stock_code": "10120",
+     "first_sold": "2009-12-01 16:17:00",
+     "last_sold": "2011-12-04 13:15:00",
+     "times_sold": 79,
+     "avg_unit_price": 0.24,
+     "description": "DOGGY RUBBER"
+    },
+    {
+     "product_key": 6,
+     "stock_code": "10123C",
+     "first_sold": "2009-12-01 14:28:00",
+     "last_sold": "2011-07-15 15:05:00",
+     "times_sold": 71,
+     "avg_unit_price": 0.77,
+     "description": "HEARTS WRAPPING TAPE "
+    },
+    {
+     "product_key": 7,
+     "stock_code": "10123G",
+     "first_sold": "2009-12-01 14:28:00",
+     "last_sold": "2011-04-08 11:13:00",
+     "times_sold": 21,
+     "avg_unit_price": 0.78,
+     "description": "ARMY CAMO WRAPPING TAPE"
+    },
+    {
+     "product_key": 8,
+     "stock_code": "10124A",
+     "first_sold": "2010-02-11 18:13:00",
+     "last_sold": "2011-11-06 13:00:00",
+     "times_sold": 20,
+     "avg_unit_price": 0.42,
+     "description": "SPOTS ON RED BOOKCOVER TAPE"
+    }
+   ]
+  },
+  "fact_sale": {
+   "rows": 1067371,
+   "kind": "fact",
+   "columns": [
+    {
+     "name": "sale_id",
+     "type": "bigint",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1067371,
+     "fk": "",
+     "min": 1,
+     "max": 1067371
+    },
+    {
+     "name": "invoice_no",
+     "type": "text",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 53628,
+     "fk": ""
+    },
+    {
+     "name": "date_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 604,
+     "fk": "",
+     "min": 20091201,
+     "max": 20111209
+    },
+    {
+     "name": "invoice_ts",
+     "type": "timestamp without time zone",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 47635,
+     "fk": "",
+     "min": "2009-12-01 07:45:00",
+     "max": "2011-12-09 12:50:00"
+    },
+    {
+     "name": "product_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 5131,
+     "fk": "",
+     "min": 1,
+     "max": 5131
+    },
+    {
+     "name": "customer_key",
+     "type": "integer",
+     "nulls": 243007,
+     "null_pct": 22.77,
+     "distinct": 5942,
+     "fk": "",
+     "min": 1,
+     "max": 5942
+    },
+    {
+     "name": "country_key",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 43,
+     "fk": "",
+     "min": 1,
+     "max": 43
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 1057,
+     "fk": "",
+     "min": -80995,
+     "max": 80995
+    },
+    {
+     "name": "unit_price",
+     "type": "numeric",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2806,
+     "fk": "",
+     "min": -53594.36,
+     "max": 38970.0
+    },
+    {
+     "name": "line_amount",
+     "type": "numeric",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 8547,
+     "fk": "",
+     "min": -168469.6,
+     "max": 168469.6
+    },
+    {
+     "name": "is_return",
+     "type": "boolean",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2,
+     "fk": "",
+     "top": [
+      {
+       "v": false,
+       "n": 1044420
+      },
+      {
+       "v": true,
+       "n": 22951
+      }
+     ]
+    },
+    {
+     "name": "is_cancellation",
+     "type": "boolean",
+     "nulls": 0,
+     "null_pct": 0.0,
+     "distinct": 2,
+     "fk": "",
+     "top": [
+      {
+       "v": false,
+       "n": 1047877
+      },
+      {
+       "v": true,
+       "n": 19494
+      }
+     ]
+    }
+   ],
+   "sample": [
+    {
+     "sale_id": 1,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 4413,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 12,
+     "unit_price": 6.95,
+     "line_amount": 83.4,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 2,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 3651,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 12,
+     "unit_price": 6.75,
+     "line_amount": 81.0,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 3,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 3653,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 12,
+     "unit_price": 6.75,
+     "line_amount": 81.0,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 4,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 1391,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 48,
+     "unit_price": 2.1,
+     "line_amount": 100.8,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 5,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 706,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 24,
+     "unit_price": 1.25,
+     "line_amount": 30.0,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 6,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 1414,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 24,
+     "unit_price": 1.65,
+     "line_amount": 39.6,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 7,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 1275,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 24,
+     "unit_price": 1.25,
+     "line_amount": 30.0,
+     "is_return": false,
+     "is_cancellation": false
+    },
+    {
+     "sale_id": 8,
+     "invoice_no": "489434",
+     "date_key": 20091201,
+     "invoice_ts": "2009-12-01 07:45:00",
+     "product_key": 969,
+     "customer_key": 740,
+     "country_key": 41,
+     "quantity": 10,
+     "unit_price": 5.95,
+     "line_amount": 59.5,
+     "is_return": false,
+     "is_cancellation": false
+    }
+   ]
+  }
+ },
+ "fks": []
+}
