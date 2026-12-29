@@ -30,12 +30,13 @@ def build():
     graph.add_node("clarify", nodes.clarify)
     graph.add_node("give_up", nodes.give_up)
     graph.add_node("halted", nodes.halted)
+    graph.add_node("chat", nodes.chat)
 
     graph.add_edge(START, "understand")
     graph.add_conditional_edges(
         "understand", nodes.route_after_understand,
         {"blocked": "blocked", "no_answer": "no_answer",
-         "clarify": "clarify", "write_sql": "write_sql"},
+         "clarify": "clarify", "write_sql": "write_sql", "chat": "chat"},
     )
     graph.add_edge("write_sql", "guard_and_run")
     graph.add_conditional_edges(
@@ -44,7 +45,8 @@ def build():
          "halted": "halted"},
     )
     graph.add_edge("check", "compose")
-    for terminal in ("compose", "blocked", "no_answer", "clarify", "give_up", "halted"):
+    for terminal in ("compose", "blocked", "no_answer", "clarify", "give_up",
+                     "halted", "chat"):
         graph.add_edge(terminal, END)
 
     return graph.compile()

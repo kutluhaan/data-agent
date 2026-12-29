@@ -100,10 +100,64 @@ UNDERSTAND_TASK = """Classify the question before any SQL is written.
   Otherwise an empty list."""
 
 
-def understand_user(question: str, history: list[dict] | None = None) -> str:
+# v0.5 only. A greeting is not a data failure, and filing it as one produced
+# "the warehouse cannot answer this" in reply to "hello" -- correct in substance,
+# wrong in every other way. The field is added rather than the meaning of an
+# existing one being changed, so the prompt below v0.5 stays byte-identical and
+# the measured scores of v0.1-v0.4 remain comparable.
+SMALLTALK_FIELD = """- small_talk: true when the input is not a request for data at all -- a greeting, a
+  thank-you, a question about what this agent is or can do. It is false for any
+  question about the business, however vague. When it is true, set answerable to
+  true and ambiguous to false; nothing is being computed, so neither applies."""
+
+
+def understand_schema(version) -> dict:
+    """The classifier's output shape. One extra field from v0.5."""
+    if not version.smalltalk:
+        return UNDERSTAND_SCHEMA
+    schema = {
+        **UNDERSTAND_SCHEMA,
+        "properties": {**UNDERSTAND_SCHEMA["properties"],
+                       "small_talk": {"type": "boolean"}},
+        "required": [*UNDERSTAND_SCHEMA["required"], "small_talk"],
+    }
+    return schema
+
+
+def understand_user(question: str, history: list[dict] | None = None,
+                    version=None) -> str:
     parts = [p for p in (_history_block(history, with_sql=False),) if p]
-    parts.append(UNDERSTAND_TASK)
+    task = UNDERSTAND_TASK
+    if version is not None and version.smalltalk:
+        task = f"{task}\n{SMALLTALK_FIELD}"
+    parts.append(task)
     parts.append(f"Question: {question}")
+    return "\n\n".join(parts)
+
+
+# ------------------------------------------------------------- node: small talk
+
+CHAT_SCHEMA = {
+    "type": "object",
+    "properties": {"reply": {"type": "string"}},
+    "required": ["reply"],
+    "additionalProperties": False,
+}
+
+CHAT_TASK = """Reply to this in one or two sentences, as the data agent you are.
+
+You have run NO query for this. State no figure that is not already written in the
+schema card above -- not a total, not a revenue, not a count you have inferred. If
+you are asked what you can do, describe the five tables and the kinds of question
+they answer, and invite a real one.
+
+- reply: the message, plain prose, no markdown, no made-up numbers."""
+
+
+def chat_user(question: str, history: list[dict] | None = None) -> str:
+    parts = [p for p in (_history_block(history, with_sql=False),) if p]
+    parts.append(CHAT_TASK)
+    parts.append(f"They said: {question}")
     return "\n\n".join(parts)
 
 

@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     price_cache_read: float = 0.20
     price_cache_write: float = 2.50
 
+    # 8000 is the conventional choice and is taken on this machine by an unrelated
+    # service, so the agent serves on 8010. The frontend proxy reads the same
+    # default from AGENT_API in next.config.js; change both or neither.
+    api_port: int = 8010
+
     pg_host: str = "localhost"
     pg_port: int = 5432
     pg_db: str = "retail"
@@ -104,6 +109,7 @@ class Version:
     glossary: bool      # v0.2: inject business-term definitions before writing SQL
     repair_loop: bool   # v0.3: feed the Postgres error back and retry, max 2 attempts
     clarify: bool       # v0.4: ask instead of guessing when the question is ambiguous
+    smalltalk: bool = False  # v0.5: answer a greeting as a greeting, not as a data failure
 
 
 # The ladder is tuned to this warehouse. With five tables the whole schema card is
@@ -115,6 +121,10 @@ VERSIONS: dict[str, Version] = {
     "v0.2": Version("v0.2", "Business Glossary", True, False, False),
     "v0.3": Version("v0.3", "SQL Repair Loop", True, True, False),
     "v0.4": Version("v0.4", "Asks When Unclear", True, True, True),
+    # v0.5 adds one field to the understand schema, so the prompt below v0.5 is
+    # byte-identical to what it was: the measured v0.1-v0.4 scores stay comparable
+    # and the new route can be scored against them rather than replacing them.
+    "v0.5": Version("v0.5", "Talks Back", True, True, True, True),
 }
 
 BASELINE = VERSIONS["v0.1"]

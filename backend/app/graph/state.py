@@ -10,7 +10,8 @@ import operator
 from typing import Annotated, Any, Literal, TypedDict
 
 StepStatus = Literal["ok", "fix", "err", "wait", "skip"]
-Outcome = Literal["answered", "blocked", "no_answer", "clarify", "halted", "error"]
+Outcome = Literal["answered", "blocked", "no_answer", "clarify", "halted", "error",
+                  "chat"]
 
 
 class Step(TypedDict):
@@ -63,10 +64,12 @@ class AgentState(TypedDict, total=False):
     answerable: bool
     ambiguous: bool
     write_request: bool
+    small_talk: bool                  # v0.5: not a data question at all
     restatement: str
     reason: str
     clarify_question: str
     choices: list[str]
+    chat_reply: str                   # v0.5: the conversational answer, no query behind it
 
     # nodes 3-4
     sql: str
