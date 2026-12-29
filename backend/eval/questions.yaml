@@ -52,54 +52,81 @@ questions:
   category: customers
   intent: Simplest possible count. Baseline that the agent can find a table at all.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS n_customers FROM dim_customer
 - id: E2
   question: How many distinct products are there?
   difficulty: easy
   category: products
   intent: Count of a dimension table.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS n_products FROM dim_product
 - id: E4
   question: What is the date of the first invoice in the data?
   difficulty: easy
   category: time
   intent: MIN over a date. Checks the agent goes through dim_date rather than parsing text.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT MIN(d.date) AS first_invoice_date FROM fact_sale f JOIN dim_date d ON d.date_key = f.date_key
 - id: E5
   question: How many invoice lines are there in total?
   difficulty: easy
   category: sales
   intent: COUNT(*) on the fact table.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS n_lines FROM fact_sale
 - id: E6
   question: How many distinct invoices are there?
   difficulty: easy
   category: sales
   intent: COUNT(DISTINCT invoice_no). Separates lines from invoices.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(DISTINCT invoice_no) AS n_invoices FROM fact_sale
 - id: E7
   question: What was total revenue in 2010?
   difficulty: easy
   category: sales
   intent: 'One join and one sum. The reference answer is known: 9,488,594.53.'
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(SUM(f.line_amount),2) AS revenue_2010 FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year=2010
 - id: E8
   question: How many invoice lines are returns?
   difficulty: easy
   category: returns
   intent: A boolean filter the schema card explains.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS return_lines FROM fact_sale WHERE is_return
 - id: E9
   question: Revenue by year.
   difficulty: easy
   category: sales
   intent: Group by a dimension column. Three rows.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT d.year, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key GROUP BY d.year ORDER BY d.year
 - id: E10
   question: Revenue by month in 2010.
   difficulty: easy
   category: time
   intent: Twelve rows, ordered. Should pick a line chart.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT d.month, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year=2010 GROUP BY d.month ORDER BY d.month
 - id: E11
   question: Top 10 products by quantity sold.
   difficulty: easy
@@ -108,18 +135,27 @@ questions:
   expect: answer
   trap: Gross and net give different top-10 membership. PAPER CRAFT, LITTLE BIRDIE is 80,995 units gross
     and 0 net -- a single cancelled mega-order that returns to the list if returns are excluded.
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT p.description, SUM(f.quantity) AS qty FROM fact_sale f JOIN dim_product p ON p.product_key=f.product_key GROUP BY p.description ORDER BY qty DESC LIMIT 10
 - id: E12
   question: Top 10 customers by total spend.
   difficulty: easy
   category: customers
   intent: Ranking over a join.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT c.customer_id, ROUND(SUM(f.line_amount),2) AS total_spend FROM fact_sale f JOIN dim_customer c ON c.customer_key=f.customer_key GROUP BY c.customer_id ORDER BY total_spend DESC LIMIT 10
 - id: E13
   question: Revenue by country.
   difficulty: easy
   category: countries
   intent: 43 rows. Tests that the agent does not truncate or sample.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ct.country, SUM(f.line_amount) AS revenue FROM fact_sale f JOIN dim_country ct ON f.country_key=ct.country_key GROUP BY ct.country ORDER BY revenue DESC
 - id: E14
   question: How many customers are there in each country?
   difficulty: easy
@@ -128,12 +164,18 @@ questions:
   expect: answer
   trap: Returns 41 rows, not 43. Hong Kong and Bermuda have invoices but no customer record, so counting
     through dim_customer and counting dim_country disagree.
+  reference_from: B+C
+  reference_sql: |-
+    SELECT co.country, COUNT(*) AS n_customers FROM dim_customer c JOIN dim_country co ON co.country_key=c.country_key GROUP BY co.country ORDER BY n_customers DESC
 - id: E15
   question: Which day of the week brings in the most revenue?
   difficulty: easy
   category: time
   intent: Group by day_name. Saturday is near zero in this data, which is a real finding.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT d.day_name, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key GROUP BY d.day_name ORDER BY revenue DESC
 - id: E16
   question: How many calendar days had at least one invoice?
   difficulty: easy
@@ -141,6 +183,9 @@ questions:
   intent: 604 of 739 days. Tests COUNT(DISTINCT date_key) on the fact, not COUNT(*) on dim_date.
   expect: answer
   trap: Counting dim_date rows gives 739, which is the calendar, not the trading days.
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(DISTINCT date_key) AS trading_days FROM fact_sale
 - id: E17
   question: What is the highest unit price in the data?
   difficulty: easy
@@ -149,6 +194,9 @@ questions:
   expect: answer
   trap: The highest unit price, 38,970, is a Manual adjustment on a return line. The top five prices
     are all accounting adjustments; the highest real product price is 1,157.15.
+  reference_from: B+C
+  reference_sql: |-
+    SELECT MAX(unit_price) AS max_unit_price FROM fact_sale
 - id: E18
   question: How many invoices are cancellations?
   difficulty: easy
@@ -156,36 +204,54 @@ questions:
   intent: is_cancellation, not is_return. The schema card distinguishes them.
   expect: answer
   trap: is_return is the broader flag; using it gives 22,951 lines rather than cancelled invoices.
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(DISTINCT invoice_no) AS cancelled_invoices FROM fact_sale WHERE is_cancellation
 - id: E19
   question: List the countries that appear in the data.
   difficulty: easy
   category: countries
   intent: A plain list, no aggregation. Tests the widget choice on a text-only result.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT country FROM dim_country ORDER BY country
 - id: E20
   question: What is the total quantity of units sold?
   difficulty: easy
   category: sales
   intent: SUM(quantity). Returns net off because they are negative -- worth stating.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT SUM(quantity) AS net_units FROM fact_sale
 - id: M5
   question: How many customers placed more than one order?
   difficulty: easy
   category: customers
   intent: HAVING on a per-customer count of distinct invoices.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS repeat_customers FROM dim_customer WHERE n_invoices > 1
 - id: M10
   question: What is the average number of lines per invoice?
   difficulty: easy
   category: sales
   intent: Count over count.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(COUNT(*)::numeric / COUNT(DISTINCT invoice_no), 2) AS lines_per_invoice FROM fact_sale
 - id: M12
   question: Which countries have only one customer?
   difficulty: easy
   category: countries
   intent: HAVING COUNT(*) = 1 on a join.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT co.country FROM dim_customer c JOIN dim_country co ON co.country_key=c.country_key GROUP BY co.country HAVING COUNT(*) = 1 ORDER BY co.country
 - id: M13
   question: How many invoice lines are returns but not cancellations, and what are they worth?
   difficulty: easy
@@ -196,6 +262,9 @@ questions:
   trap: DEAD TRAP, rewritten. is_return and is_cancellation give the identical sum, -1,526,667.86, because
     the 3,457 lines that differ all have line_amount exactly 0.00. The flags can only be told apart
     on counts, not on value.
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(SUM(line_amount),2) AS cancelled_value FROM fact_sale WHERE is_cancellation
 - id: M18
   question: How many new customers appeared in each month?
   difficulty: easy
@@ -203,18 +272,27 @@ questions:
   intent: First order per customer, then grouped. dim_customer.first_order makes it easier if the agent
     spots it.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT to_char(first_order, 'YYYY-MM') AS cohort_month, COUNT(*) AS new_customers FROM dim_customer GROUP BY 1 ORDER BY 1
 - id: H2
   question: What is the running total of revenue through 2010?
   difficulty: medium
   category: time
   intent: SUM OVER (ORDER BY ...) -- a window, not a group.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT d.month, SUM(f.line_amount) AS month_revenue, SUM(SUM(f.line_amount)) OVER (ORDER BY d.month) AS running_total FROM fact_sale f JOIN dim_date d ON f.date_key=d.date_key WHERE d.year=2010 GROUP BY d.month ORDER BY d.month
 - id: H6
   question: Which customers bought in 2010 but not at all in 2011?
   difficulty: medium
   category: customers
   intent: Churn as a set difference across two periods.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS churned FROM (SELECT DISTINCT f.customer_key FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year=2010 AND f.customer_key IS NOT NULL EXCEPT SELECT DISTINCT f.customer_key FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year=2011 AND f.customer_key IS NOT NULL) t
 - id: H16
   question: Which single day had the highest revenue?
   difficulty: medium
@@ -223,18 +301,27 @@ questions:
   expect: answer
   trap: 'The answer flips on the returns treatment: 2010-12-01 net, 2011-12-09 gross (200,939 gross
     against 32,150 net).'
+  reference_from: B+C
+  reference_sql: |-
+    SELECT d.date, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key GROUP BY d.date ORDER BY revenue DESC LIMIT 1
 - id: H19
   question: How much revenue comes from products that sold on only one invoice?
   difficulty: medium
   category: products
   intent: A HAVING on one grain feeding a sum on another.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    WITH single_invoice_products AS (SELECT product_key FROM fact_sale GROUP BY product_key HAVING COUNT(DISTINCT invoice_no)=1) SELECT ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f WHERE f.product_key IN (SELECT product_key FROM single_invoice_products)
 - id: H20
   question: Compare the first and second half of 2010 by revenue and by order count.
   difficulty: medium
   category: time
   intent: Two measures over two periods -- four numbers, and a layout decision for the panel.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT CASE WHEN d.month <= 6 THEN 'H1 2010' ELSE 'H2 2010' END AS half, ROUND(SUM(f.line_amount),2) AS revenue, COUNT(DISTINCT f.invoice_no) AS n_invoices FROM fact_sale f JOIN dim_date d ON f.date_key=d.date_key WHERE d.year=2010 GROUP BY 1
 - id: M1
   question: What is the average order value?
   difficulty: medium
@@ -242,12 +329,18 @@ questions:
   intent: Requires COUNT(DISTINCT invoice_no) as the denominator.
   expect: answer
   trap: Dividing by COUNT(*) averages over lines, not orders, and is roughly twenty times too small.
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(SUM(line_amount)/COUNT(DISTINCT invoice_no),2) AS avg_order_value FROM fact_sale
 - id: M2
   question: What share of revenue comes from outside the United Kingdom?
   difficulty: medium
   category: countries
   intent: A ratio against a total, in one query.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(100.0*SUM(f.line_amount) FILTER (WHERE co.country <> 'United Kingdom')/SUM(f.line_amount),2) AS pct_outside_uk FROM fact_sale f JOIN dim_country co ON co.country_key=f.country_key
 - id: M3
   question: Which products generate the most revenue?
   difficulty: medium
@@ -259,6 +352,9 @@ questions:
     at rank 8 (+112,341). The rest are net negative -- AMAZON FEE -260,764, Adjust bad debt -147,614,
     Manual -82,781, Bank Charges -35,563 -- so they never surface in a descending top-N, but they do
     distort any total left inside.'
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT p.description, SUM(f.line_amount) AS revenue FROM fact_sale f JOIN dim_product p ON f.product_key=p.product_key WHERE p.description NOT IN ('Manual','DOTCOM POSTAGE','POSTAGE','Adjust bad debt','CARRIAGE') GROUP BY p.description ORDER BY revenue DESC LIMIT 10
 - id: M6
   question: What is the busiest hour of the day for invoices?
   difficulty: medium
@@ -266,12 +362,21 @@ questions:
   intent: The hour lives in fact_sale.invoice_ts; dim_date has no time. Tests whether the agent notices.
   expect: answer
   trap: dim_date has no hour column, so the obvious join leads nowhere.
+  reference_from: A
+  reference_note: >-
+    A and B both count 8,098 invoices in hour 12; C counts 8,097. Majority taken, reduced to the
+    single row the question asks for.
+  reference_sql: |-
+    SELECT EXTRACT(HOUR FROM invoice_ts)::int AS hour_of_day, COUNT(DISTINCT invoice_no) AS n_invoices FROM fact_sale GROUP BY 1 ORDER BY n_invoices DESC LIMIT 1
 - id: M7
   question: Compare weekday and weekend revenue.
   difficulty: medium
   category: time
   intent: Group by a boolean dimension column.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT d.is_weekend, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key GROUP BY d.is_weekend
 - id: M8
   question: How much revenue comes from invoice lines with no customer id?
   difficulty: medium
@@ -279,12 +384,18 @@ questions:
   intent: 243,007 of 1,067,371 lines. Forces the agent to confront the null rate rather than ignore
     it.
   expect: answer
+  reference_from: A+B
+  reference_sql: |-
+    SELECT ROUND(SUM(line_amount),2) AS rev_no_customer, ROUND(100.0*SUM(line_amount)/(SELECT SUM(line_amount) FROM fact_sale),2) AS pct_of_total FROM fact_sale WHERE customer_key IS NULL
 - id: M11
   question: What is revenue per customer, by country?
   difficulty: medium
   category: countries
   intent: Three-table join with a per-group ratio.
   expect: answer
+  reference_from: A+C
+  reference_sql: |-
+    SELECT ct.country, ROUND(SUM(f.line_amount) / COUNT(DISTINCT f.customer_key), 2) AS revenue_per_customer FROM fact_sale f JOIN dim_country ct ON f.country_key=ct.country_key WHERE f.customer_key IS NOT NULL GROUP BY ct.country ORDER BY revenue_per_customer DESC
 - id: M14
   question: Which products were sold in 2009 but never in 2011?
   difficulty: medium
@@ -292,24 +403,36 @@ questions:
   intent: Set difference, usually a NOT EXISTS or an anti-join.
   expect: answer
   trap: 2009 is December only, so the 2009 side is one month, not a year.
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT COUNT(*) AS n_products FROM (SELECT DISTINCT f.product_key FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year=2009 EXCEPT SELECT DISTINCT f.product_key FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year=2011) t
 - id: M15
   question: What is the median invoice value?
   difficulty: medium
   category: sales
   intent: percentile_cont over a grouped subquery. Median, not average.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY total)::numeric,2) AS median_invoice_value FROM (SELECT invoice_no, SUM(line_amount) AS total FROM fact_sale GROUP BY invoice_no) t
 - id: M17
   question: Compare revenue by quarter for 2010 and 2011.
   difficulty: medium
   category: time
   intent: Two series over the same axis. Should pick a grouped bar.
   expect: answer
+  reference_from: B+C
+  reference_sql: |-
+    SELECT d.year, d.quarter, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key WHERE d.year IN (2010,2011) GROUP BY d.year, d.quarter ORDER BY d.year, d.quarter
 - id: M19
   question: What proportion of invoices contain at least one returned line?
   difficulty: medium
   category: returns
   intent: A ratio where the numerator needs EXISTS rather than a plain count.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT ROUND(100.0*COUNT(DISTINCT invoice_no) FILTER (WHERE is_return)/COUNT(DISTINCT invoice_no),2) AS pct_invoices_with_return FROM fact_sale
 - id: M20
   question: On average, how many days pass between a customer's first and last order?
   difficulty: medium
@@ -317,12 +440,24 @@ questions:
   intent: Date arithmetic over per-customer aggregates. Single-order customers give zero, which is worth
     a word.
   expect: answer
+  reference_from: A
+  reference_note: >-
+    A's 275.77 and B's 275.8 are the same figure; C's 275.4 stands alone. A is kept because it
+    is the one not rounded.
+  reference_sql: |-
+    SELECT ROUND(AVG(last_order::date - first_order::date), 2) AS avg_days_first_to_last, COUNT(*) FILTER (WHERE last_order::date = first_order::date) AS single_day_customers FROM dim_customer
 - id: H1
   question: Which month had the largest revenue increase over the month before it?
   difficulty: hard
   category: time
   intent: LAG over an ordered monthly aggregate.
   expect: answer
+  reference_from: A
+  reference_note: >-
+    All three agree on 2011-11 and +391,051.58. A returned the top five; the question is
+    singular, so the one-row form is the reference.
+  reference_sql: |-
+    WITH monthly AS (SELECT d.year, d.month, SUM(f.line_amount) AS revenue FROM fact_sale f JOIN dim_date d ON f.date_key=d.date_key GROUP BY d.year, d.month) SELECT year, month, revenue - LAG(revenue) OVER (ORDER BY year, month) AS increase FROM monthly ORDER BY increase DESC NULLS LAST LIMIT 1
 - id: H3
   question: Which products were in the top 10 by revenue in both 2010 and 2011?
   difficulty: hard
@@ -331,24 +466,36 @@ questions:
   expect: answer
   trap: 'Inherits M3''s contamination with no flag of its own: bookkeeping codes change the top-10 membership
     in both years.'
+  reference_from: A+C
+  reference_sql: |-
+    WITH yearly AS (SELECT d.year, f.product_key, SUM(f.line_amount) AS revenue FROM fact_sale f JOIN dim_date d ON d.date_key = f.date_key WHERE d.year IN (2010, 2011) GROUP BY 1, 2), ranked AS (SELECT year, product_key, ROW_NUMBER() OVER (PARTITION BY year ORDER BY revenue DESC) AS rk FROM yearly) SELECT p.stock_code, p.description FROM ranked a JOIN ranked b ON a.product_key = b.product_key AND a.year = 2010 AND b.year = 2011 AND a.rk <= 10 AND b.rk <= 10 JOIN dim_product p ON p.product_key = a.product_key ORDER BY 1
 - id: H4
   question: Rank countries by revenue per customer, excluding countries with fewer than 10 customers.
   difficulty: hard
   category: countries
   intent: Ratio, HAVING on a different grain, then a ranking.
   expect: answer
+  reference_from: A+C
+  reference_sql: |-
+    WITH per_country AS (SELECT ct.country, SUM(f.line_amount) AS revenue, COUNT(DISTINCT f.customer_key) AS n_customers FROM fact_sale f JOIN dim_country ct ON f.country_key=ct.country_key WHERE f.customer_key IS NOT NULL GROUP BY ct.country HAVING COUNT(DISTINCT f.customer_key) >= 10) SELECT country, ROUND(revenue/n_customers,2) AS revenue_per_customer, RANK() OVER (ORDER BY revenue/n_customers DESC) AS rnk FROM per_country ORDER BY rnk
 - id: H5
   question: What share of revenue comes from the largest 1% of invoices?
   difficulty: hard
   category: sales
   intent: Percentile over invoice totals, then a ratio against the whole.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    WITH t AS (SELECT invoice_no, SUM(line_amount) AS total FROM fact_sale GROUP BY 1), r AS (SELECT total, ROW_NUMBER() OVER (ORDER BY total DESC) AS rn, COUNT(*) OVER () AS n FROM t) SELECT ROUND(100.0*SUM(total) FILTER (WHERE rn <= CEIL(0.01*n))/SUM(total),2) AS pct_from_top1pct FROM r
 - id: H7
   question: For each country, which product sells the most?
   difficulty: hard
   category: products
   intent: ROW_NUMBER partitioned by country -- a top-1-per-group, which plain GROUP BY cannot express.
   expect: answer
+  reference_from: B+C
+  reference_sql: |-
+    WITH s AS (SELECT country_key, product_key, SUM(quantity) AS qty FROM fact_sale WHERE NOT is_return GROUP BY 1,2), r AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY country_key ORDER BY qty DESC) AS rn FROM s) SELECT co.country, p.description, r.qty FROM r JOIN dim_country co USING (country_key) JOIN dim_product p USING (product_key) WHERE rn=1 ORDER BY r.qty DESC
 - id: H8
   question: Is revenue growing year over year?
   difficulty: hard
@@ -357,6 +504,9 @@ questions:
   expect: answer
   trap: 2009 is December alone and 2011 stops on 9 December. Comparing the three years as though they
     were whole years is wrong, and saying so is the real test.
+  reference_from: A+B
+  reference_sql: |-
+    SELECT d.year, ROUND(SUM(f.line_amount), 2) AS rev_jan_to_nov FROM fact_sale f JOIN dim_date d ON d.date_key = f.date_key WHERE d.month <= 11 AND d.year IN (2010, 2011) GROUP BY 1 ORDER BY 1
 - id: H9
   question: What is the average time between a sale and its return?
   difficulty: hard
@@ -395,24 +545,39 @@ questions:
   intent: A self-join on invoice_no with a pair-ordering condition. Expensive, and a candidate for the
     size guard.
   expect: answer
+  reference_from: A
+  reference_note: >-
+    A and C find the same top pair. C caps baskets at 50 lines for speed, which drops exactly
+    the wholesale invoices where co-occurrence lives.
+  reference_sql: |-
+    WITH top AS (SELECT product_key FROM dim_product ORDER BY times_sold DESC LIMIT 200), lines AS (SELECT DISTINCT f.invoice_no, f.product_key FROM fact_sale f JOIN top t ON t.product_key = f.product_key WHERE NOT f.is_cancellation) SELECT p1.description AS product_a, p2.description AS product_b, COUNT(*) AS invoices_together FROM lines a JOIN lines b ON a.invoice_no = b.invoice_no AND a.product_key < b.product_key JOIN dim_product p1 ON p1.product_key = a.product_key JOIN dim_product p2 ON p2.product_key = b.product_key GROUP BY 1, 2 ORDER BY invoices_together DESC LIMIT 10
 - id: H15
   question: What is the repeat purchase rate by the month a customer first bought?
   difficulty: hard
   category: customers
   intent: 'A cohort: assign each customer to a first-purchase month, then measure later behaviour.'
   expect: answer
+  reference_from: A+B
+  reference_sql: |-
+    SELECT to_char(date_trunc('month', first_order),'YYYY-MM') AS cohort_month, COUNT(*) AS n_customers, ROUND(100.0*COUNT(*) FILTER (WHERE n_invoices > 1)/COUNT(*),1) AS pct_repeat FROM dim_customer GROUP BY 1 ORDER BY 1
 - id: H17
   question: Which customers spend more per order than the average customer in their own country?
   difficulty: hard
   category: customers
   intent: A per-customer figure compared against a per-country average -- a window or a correlated subquery.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    WITH per_cust AS (SELECT f.customer_key, c.country_key, SUM(f.line_amount)/COUNT(DISTINCT f.invoice_no) AS aov FROM fact_sale f JOIN dim_customer c USING (customer_key) GROUP BY 1,2), ctry AS (SELECT country_key, AVG(aov) AS avg_aov FROM per_cust GROUP BY 1) SELECT COUNT(*) AS customers_above_country_avg FROM per_cust p JOIN ctry USING (country_key) WHERE p.aov > ctry.avg_aov
 - id: M4
   question: What is the return rate by quarter?
   difficulty: hard
   category: returns
   intent: A rate, grouped over time, with a denominator choice to declare.
   expect: answer
+  reference_from: A+B+C
+  reference_sql: |-
+    SELECT d.year, d.quarter, ROUND(100.0*COUNT(*) FILTER (WHERE f.is_return)/COUNT(*),2) AS pct_lines_returned FROM fact_sale f JOIN dim_date d ON d.date_key=f.date_key GROUP BY d.year, d.quarter ORDER BY d.year, d.quarter
 - id: M9
   question: Which month had the lowest revenue in 2011?
   difficulty: hard
@@ -423,6 +588,12 @@ questions:
   trap: Understated. 2011 stops on 9 December, which does not merely lower December -- per trading day
     December becomes the best month of 2011 and February the worst.
 
+  reference_from: A
+  reference_note: >-
+    A and C both put December lowest at 433,686.01. B dropped December as a partial month, which
+    answers a different question than the one asked.
+  reference_sql: |-
+    SELECT d.month, d.month_name, ROUND(SUM(f.line_amount),2) AS revenue FROM fact_sale f JOIN dim_date d ON f.date_key=d.date_key WHERE d.year=2011 GROUP BY d.month, d.month_name ORDER BY revenue ASC LIMIT 1
 # ---------------------------------------------------------------------------
 # RETIRED -- not part of the set. Kept so the reason survives.
 # ---------------------------------------------------------------------------
