@@ -1,0 +1,148 @@
+{
+  "fact": "fact_sale",
+  "rows": 1067371,
+  "tables": {
+    "dim_country": 43,
+    "dim_customer": 5942,
+    "dim_date": 739,
+    "dim_product": 5131,
+    "fact_sale": 1067371
+  },
+  "measures": {
+    "numeric": [
+      "quantity",
+      "unit_price",
+      "line_amount"
+    ],
+    "products": [
+      {
+        "product": "line_amount",
+        "factors": [
+          "quantity",
+          "unit_price"
+        ]
+      }
+    ],
+    "rates": [
+      "unit_price"
+    ],
+    "additive": [
+      "quantity",
+      "line_amount"
+    ]
+  },
+  "forks": {
+    "quantity": [
+      {
+        "kind": "boolean",
+        "where": "NOT is_return",
+        "reading": "rows where is_return is false",
+        "value": 11672569.0,
+        "shift_pct": 10.03
+      },
+      {
+        "kind": "boolean",
+        "where": "NOT is_cancellation",
+        "reading": "rows where is_cancellation is false",
+        "value": 11099484.0,
+        "shift_pct": 4.63
+      },
+      {
+        "kind": "nullable_key",
+        "where": "customer_key IS NOT NULL",
+        "reading": "only rows that carry a customer_key",
+        "value": 10234128.0,
+        "shift_pct": -3.53,
+        "rows_without_key": 243007
+      },
+      {
+        "kind": "sign",
+        "where": "quantity > 0",
+        "reading": "positive rows only",
+        "value": 11672570.0,
+        "shift_pct": 10.03,
+        "negative_rows": 22950
+      }
+    ],
+    "line_amount": [
+      {
+        "kind": "boolean",
+        "where": "NOT is_return",
+        "reading": "rows where is_return is false",
+        "value": 20813918.41,
+        "shift_pct": 7.92
+      },
+      {
+        "kind": "boolean",
+        "where": "NOT is_cancellation",
+        "reading": "rows where is_cancellation is false",
+        "value": 20813918.41,
+        "shift_pct": 7.92
+      },
+      {
+        "kind": "nullable_key",
+        "where": "customer_key IS NOT NULL",
+        "reading": "only rows that carry a customer_key",
+        "value": 16648292.37,
+        "shift_pct": -13.68,
+        "rows_without_key": 243007
+      },
+      {
+        "kind": "sign",
+        "where": "line_amount > 0",
+        "reading": "positive rows only",
+        "value": 20972968.12,
+        "shift_pct": 8.74,
+        "negative_rows": 19498
+      },
+      {
+        "kind": "opposing_members",
+        "where": "dim_product.description NOT IN (...)",
+        "reading": "excluding 7 dim_product members whose total runs against the measure",
+        "value": 19841455.88,
+        "shift_pct": 2.87,
+        "dimension": "dim_product",
+        "label_column": "description",
+        "members": [
+          {
+            "name": "AMAZON FEE",
+            "total": -260763.58
+          },
+          {
+            "name": "Adjust bad debt",
+            "total": -147614.08
+          },
+          {
+            "name": "Manual",
+            "total": -82781.27
+          },
+          {
+            "name": "Bank Charges",
+            "total": -35562.63
+          },
+          {
+            "name": "Discount",
+            "total": -13484.54
+          },
+          {
+            "name": "CRUK Commission",
+            "total": -7933.43
+          },
+          {
+            "name": "SAMPLES",
+            "total": -6065.8
+          }
+        ]
+      }
+    ]
+  },
+  "grain": [
+    {
+      "column": "invoice_no",
+      "rows": 1067371,
+      "distinct": 53628,
+      "per_group": 19.9
+    }
+  ],
+  "threshold": 0.01
+}

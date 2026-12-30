@@ -43,9 +43,20 @@ GLOSSARY = """
 
 
 def system_prompt(version: Version) -> str:
-    """The cacheable prefix. Byte-stable for a given version."""
-    card = render()
-    return card + (GLOSSARY if version.glossary else "")
+    """The cacheable prefix. Byte-stable for a given version.
+
+    Two blocks can follow the schema card and they are alternatives, not additions:
+    GLOSSARY is what a person wrote, forks.render() is what etl/discover.py measured.
+    Giving the model both would make v1.1 a test of "more text" rather than a test of
+    whether the measured one can stand on its own.
+    """
+    if version.discovered:
+        # The member-naming caveat comes out too. Leaving it in made the first v1.1
+        # run measure nothing: the agent excluded POSTAGE from a ranking because the
+        # card named it, not because anything was discovered.
+        from app.db.forks import render as render_forks
+        return render(member_lists=False) + render_forks()
+    return render() + (GLOSSARY if version.glossary else "")
 
 
 def _history_block(history: list[dict] | None, *, with_sql: bool) -> str:
@@ -100,28 +111,113 @@ UNDERSTAND_TASK = """Classify the question before any SQL is written.
   Otherwise an empty list."""
 
 
-# v0.5 only. A greeting is not a data failure, and filing it as one produced
+# Small talk, from v1.0. A greeting is not a data failure, and filing it as one produced
 # "the warehouse cannot answer this" in reply to "hello" -- correct in substance,
 # wrong in every other way. The field is added rather than the meaning of an
-# existing one being changed, so the prompt below v0.5 stays byte-identical and
-# the measured scores of v0.1-v0.4 remain comparable.
+# existing one being changed, so the prompt for every rung of the ladder stays
+# byte-identical and the measured scores of v0.1-v0.4 remain comparable.
 SMALLTALK_FIELD = """- small_talk: true when the input is not a request for data at all -- a greeting, a
   thank-you, a question about what this agent is or can do. It is false for any
   question about the business, however vague. When it is true, set answerable to
   true and ambiguous to false; nothing is being computed, so neither applies."""
 
 
+# ------------------------------------------------------------------- language
+
+# Localisation, from v1.0. The agent answered in English whatever language it was
+# asked in, which is wrong for a dashboard someone reads in their own language.
+#
+# What is deliberately NOT translated: the SQL, its column aliases, and the table
+# names. Those are identifiers. Renaming country_name to ulke_adi would change the
+# result set and so the grade, and would make a query unreadable next to the
+# schema card it was written from. Only the prose moves.
+LANGUAGE_RULE = """
+LANGUAGE. Work out what language the question is in and write the fields marked
+above as "in the question's language" in that language -- a refusal and a question
+back included. Telling someone in English that their Turkish question cannot be
+answered is the case this rule exists for.
+
+Everything else stays English, and that is not a style preference: a column alias
+is an identifier, and `restatement` is read by the SQL writer rather than by the
+person. Numbers and currency keep their format: £9.49M stays £9.49M."""
+
+# v1.0 asks the classifier to name the language before it writes anything, and the
+# field is first in the schema on purpose: with structured output the model fills
+# fields in order, so naming the language commits it before `reason` is written.
+# Every later node is then told the language by name rather than asked to infer it
+# again -- "write this in Turkish" holds against 7KB of English context in a way
+# that "write this in the question's language" does not.
+LANGUAGE_FIELD = """- language: the language the question is written in, as its English name --
+  Turkish, English, German. Decide this FIRST. The fields marked below as "in the
+  question's language" must then be written in it."""
+
+
+def name_the_language(task: str, language: str, fields: str) -> str:
+    """Tell a later node the language outright, rather than let it guess again."""
+    if not language or language.lower().startswith("english"):
+        return task
+    return (
+        task
+        + f"\n\nLANGUAGE. The person is writing in {language}. Write {fields} in "
+        + f"{language}. Everything else -- the SQL, its column aliases, the table "
+        + "names -- stays in English."
+    )
+
+
+# Appending the rule as one trailing paragraph was tried first and did not work.
+# The model read the field list above it as machine-facing and left `reason` and
+# `clarify_question` in English, while pushing `restatement` into Turkish and
+# aliasing a column as toplam_net_ciro -- ignored where it mattered, obeyed where
+# it must not be. The marker has to sit on the field itself, which is what these
+# replacements do: a field name is a stable, unambiguous anchor in these task
+# strings, so it can be annotated in place.
+_FOR_THE_PERSON = ("- clarify_question:", "- choices:", "- assumption:", "- reply:")
+
+# `reason` needed more than the same marker the others got. Described as "one short
+# sentence explaining the flags above" it reads as a diagnostic note, and the model
+# kept it English while obediently translating clarify_question in the very same
+# JSON object. It is not a diagnostic: it is the sentence shown to the person when
+# the agent declines or blocks, so the annotation has to say so.
+_REASON_FIELD = (
+    "- reason:",
+    "- reason (in the question's language -- this IS the message the person reads "
+    "when the agent declines or blocks, so write it to them, not about them):",
+)
+_FOR_THE_MACHINE = {
+    "- restatement:": "- restatement (ALWAYS ENGLISH, the SQL writer reads it):",
+    "- sql:": "- sql (ENGLISH identifiers only -- never translate a column alias or a table name):",
+    "- title:": "- title (ALWAYS ENGLISH):",
+}
+
+
+def with_language(task: str, version) -> str:
+    """Mark each field with the language it must be written in. Flag-gated."""
+    if version is None or not getattr(version, "localise", False):
+        return task
+    task = task.replace(*_REASON_FIELD)
+    for field in _FOR_THE_PERSON:
+        task = task.replace(field, f"{field[:-1]} (in the question's language):")
+    for field, replacement in _FOR_THE_MACHINE.items():
+        task = task.replace(field, replacement)
+    return task + "\n" + LANGUAGE_RULE
+
+
 def understand_schema(version) -> dict:
-    """The classifier's output shape. One extra field from v0.5."""
-    if not version.smalltalk:
+    """The classifier's output shape. Two extra fields once v1.0 turns them on."""
+    properties = dict(UNDERSTAND_SCHEMA["properties"])
+    required = list(UNDERSTAND_SCHEMA["required"])
+
+    if version.localise:
+        # First, so the model commits to a language before writing any prose.
+        properties = {"language": {"type": "string"}, **properties}
+        required = ["language", *required]
+    if version.smalltalk:
+        properties["small_talk"] = {"type": "boolean"}
+        required.append("small_talk")
+
+    if not version.smalltalk and not version.localise:
         return UNDERSTAND_SCHEMA
-    schema = {
-        **UNDERSTAND_SCHEMA,
-        "properties": {**UNDERSTAND_SCHEMA["properties"],
-                       "small_talk": {"type": "boolean"}},
-        "required": [*UNDERSTAND_SCHEMA["required"], "small_talk"],
-    }
-    return schema
+    return {**UNDERSTAND_SCHEMA, "properties": properties, "required": required}
 
 
 def understand_user(question: str, history: list[dict] | None = None,
@@ -129,8 +225,8 @@ def understand_user(question: str, history: list[dict] | None = None,
     parts = [p for p in (_history_block(history, with_sql=False),) if p]
     task = UNDERSTAND_TASK
     if version is not None and version.smalltalk:
-        task = f"{task}\n{SMALLTALK_FIELD}"
-    parts.append(task)
+        task = task + "\n" + SMALLTALK_FIELD
+    parts.append(with_language(task, version))
     parts.append(f"Question: {question}")
     return "\n\n".join(parts)
 
@@ -154,9 +250,13 @@ they answer, and invite a real one.
 - reply: the message, plain prose, no markdown, no made-up numbers."""
 
 
-def chat_user(question: str, history: list[dict] | None = None) -> str:
+def chat_user(question: str, history: list[dict] | None = None, version=None,
+              language: str = "") -> str:
     parts = [p for p in (_history_block(history, with_sql=False),) if p]
-    parts.append(CHAT_TASK)
+    task = with_language(CHAT_TASK, version)
+    if version is not None and version.localise:
+        task = name_the_language(task, language, "the reply")
+    parts.append(task)
     parts.append(f"They said: {question}")
     return "\n\n".join(parts)
 
@@ -186,9 +286,17 @@ SQL_TASK = """Write ONE PostgreSQL SELECT that answers the question.
 
 
 def sql_user(question: str, restatement: str, history: list[dict] | None = None,
-             errors: list[str] | None = None, previous_sql: str = "") -> str:
+             errors: list[str] | None = None, previous_sql: str = "",
+             version=None, language: str = "") -> str:
     parts = [p for p in (_history_block(history, with_sql=True),) if p]
-    parts.append(SQL_TASK)
+    # The assumption is written here rather than in compose, so the language rule
+    # has to reach this prompt too. It is on the SQL path, which is the one path
+    # where a changed prompt could change a score -- which is why v1.0 is a flag and
+    # gets its own run of the question set rather than replacing the ladder's.
+    task = with_language(SQL_TASK, version)
+    if version is not None and version.localise:
+        task = name_the_language(task, language, "the assumption")
+    parts.append(task)
     parts.append(f"Question: {question}\nWhat to compute: {restatement}")
     if errors:
         parts.append(
@@ -221,7 +329,7 @@ Rules:
 
 
 def compose_user(question: str, columns: list[str], rows: list[dict[str, Any]],
-                 assumption: str) -> str:
+                 assumption: str, version=None, language: str = "") -> str:
     """What the sentence-writing model sees.
 
     It gets the query's own output, ordered by the measure and cut to the top n --
@@ -239,7 +347,7 @@ def compose_user(question: str, columns: list[str], rows: list[dict[str, Any]],
     more = (f"\nThese are the top {len(shown)} of {len(rows):,} rows."
             if len(rows) > len(shown) else "")
 
-    return (f"{COMPOSE_TASK}\n\n"
+    return (f"{with_language(COMPOSE_TASK, version)}\n\n"
             f"Question: {question}\n"
             f"Assumption made: {assumption}\n"
             f"Total rows in the result: {len(rows):,}\n"

@@ -1,4 +1,4 @@
-"""Settings and the version matrix that drives the v0.1 -> v0.4 ablations."""
+"""Settings, the four-rung ablation ladder, and the version the agent ships as."""
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -102,14 +102,19 @@ def settings() -> Settings:
 
 @dataclass(frozen=True)
 class Version:
-    """One rung of the ablation ladder. Later versions are flags, not new code."""
+    """A set of flags, not a branch of code. Every version runs the same graph."""
 
     tag: str
     label: str
     glossary: bool      # v0.2: inject business-term definitions before writing SQL
     repair_loop: bool   # v0.3: feed the Postgres error back and retry, max 2 attempts
     clarify: bool       # v0.4: ask instead of guessing when the question is ambiguous
-    smalltalk: bool = False  # v0.5: answer a greeting as a greeting, not as a data failure
+    # Off for every rung of the ladder. These two are product behaviour rather than
+    # anything the ablation measures, and both add text to a prompt, so leaving them
+    # off below v1.0 is what keeps the four measured rungs comparable.
+    smalltalk: bool = False  # answer a greeting as a greeting, not as a data failure
+    localise: bool = False   # reply in the language the question was asked in
+    discovered: bool = False # swap the hand-written glossary for the measured forks
 
 
 # The ladder is tuned to this warehouse. With five tables the whole schema card is
@@ -121,14 +126,38 @@ VERSIONS: dict[str, Version] = {
     "v0.2": Version("v0.2", "Business Glossary", True, False, False),
     "v0.3": Version("v0.3", "SQL Repair Loop", True, True, False),
     "v0.4": Version("v0.4", "Asks When Unclear", True, True, True),
-    # v0.5 adds one field to the understand schema, so the prompt below v0.5 is
-    # byte-identical to what it was: the measured v0.1-v0.4 scores stay comparable
-    # and the new route can be scored against them rather than replacing them.
-    "v0.5": Version("v0.5", "Talks Back", True, True, True, True),
 }
 
+# The ladder above is the experiment and it is finished: four rungs, each one flag
+# apart, measured on 57 questions and 10 attack prompts. It stays frozen, because a
+# number is only comparable to the thing it was measured against.
+#
+# What the ladder is NOT is a changelog. Small talk and replying in the asker's
+# language were briefly added as v0.5 and v0.6, which was a mistake: neither
+# touches how SQL is written, so neither says anything about the question the
+# ladder exists to answer. Two product features had turned into two rungs, and on
+# that logic every future tweak becomes another one.
+#
+# So they collapse into one version here -- the agent as it actually ships, every
+# flag on. Measurement still applies to it, it is simply not a rung: when its score
+# moves, that is a fact about the product, not a finding about prompt design.
+CURRENT: dict[str, Version] = {
+    "v1.0": Version("v1.0", "Current", True, True, True, True, True),
+    # v1.1 is a rung after all, because it changes how SQL gets written: the
+    # hand-written glossary comes out and etl/discover.py's measured forks go in.
+    # glossary=False is the point -- if the discovered block scores the same, nobody
+    # has to write a glossary for the next warehouse.
+    "v1.1": Version("v1.1", "Discovered Glossary", False, True, True, True, True, True),
+}
+
+VERSIONS.update(CURRENT)
+
+# The four rungs that are the experiment, for anything that wants the ladder
+# alone rather than every version the agent can be asked to run as.
+LADDER = ["v0.1", "v0.2", "v0.3", "v0.4"]
+
 BASELINE = VERSIONS["v0.1"]
-LATEST = VERSIONS["v0.4"]
+LATEST = VERSIONS["v1.0"]
 ALL_VERSIONS = list(VERSIONS)
 
 MAX_REPAIR_ATTEMPTS = 2

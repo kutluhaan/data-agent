@@ -82,6 +82,7 @@ def understand(state: AgentState, config: Optional[RunnableConfig] = None) -> di
         "answerable": bool(data["answerable"]),
         "ambiguous": ambiguous and not small_talk,
         "small_talk": small_talk,
+        "language": data.get("language", "") if version.localise else "",
         "restatement": data["restatement"],
         "reason": data["reason"],
         "clarify_question": data.get("clarify_question", ""),
@@ -107,6 +108,7 @@ def write_sql(state: AgentState, config: Optional[RunnableConfig] = None) -> dic
         user=prompts.sql_user(
             state["question"], state.get("restatement", ""), state.get("history"),
             errors=errors if attempts else None, previous_sql=state.get("sql", ""),
+            version=version, language=state.get("language", ""),
         ),
         schema=prompts.SQL_SCHEMA,
         max_tokens=0,
@@ -214,6 +216,7 @@ def check_result(state: AgentState, config: Optional[RunnableConfig] = None) -> 
 
 def compose(state: AgentState, config: Optional[RunnableConfig] = None) -> dict:
     start = time.perf_counter()
+    version = _version(state)
     rows = state.get("rows") or []
     columns = state.get("columns") or []
     spec = widgets.pick(rows, columns)
@@ -225,9 +228,10 @@ def compose(state: AgentState, config: Optional[RunnableConfig] = None) -> dict:
     if rows:
         try:
             result = provider().complete(
-                system=prompts.system_prompt(_version(state)),
+                system=prompts.system_prompt(version),
                 user=prompts.compose_user(state["question"], columns, rows,
-                                          state.get("assumption", "")),
+                                          state.get("assumption", ""), version,
+                                          state.get("language", "")),
                 schema=prompts.COMPOSE_SCHEMA,
                 max_tokens=0,
                 effort="low",
@@ -296,7 +300,7 @@ def clarify(state: AgentState, config: Optional[RunnableConfig] = None) -> dict:
 
 
 def chat(state: AgentState, config: Optional[RunnableConfig] = None) -> dict:
-    """Answer something that was never a data question. v0.5 only.
+    """Answer something that was never a data question. v1.0 only.
 
     Nothing is queried here, which is the whole risk: a model asked to be friendly
     about a warehouse it has a detailed card for will happily volunteer a total it
@@ -319,7 +323,8 @@ def chat(state: AgentState, config: Optional[RunnableConfig] = None) -> dict:
     try:
         result = provider().complete(
             system=prompts.system_prompt(version),
-            user=prompts.chat_user(state["question"], state.get("history")),
+            user=prompts.chat_user(state["question"], state.get("history"), version,
+                                   state.get("language", "")),
             schema=prompts.CHAT_SCHEMA,
             max_tokens=0,
             effort="low",

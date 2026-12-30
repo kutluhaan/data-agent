@@ -64,12 +64,13 @@ class AgentState(TypedDict, total=False):
     answerable: bool
     ambiguous: bool
     write_request: bool
-    small_talk: bool                  # v0.5: not a data question at all
+    small_talk: bool                  # v1.0: not a data question at all
+    language: str                     # v1.0: what the person is writing in
     restatement: str
     reason: str
     clarify_question: str
     choices: list[str]
-    chat_reply: str                   # v0.5: the conversational answer, no query behind it
+    chat_reply: str                   # v1.0: the conversational answer, no query behind it
 
     # nodes 3-4
     sql: str

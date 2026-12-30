@@ -59,14 +59,6 @@ CAVEATS = [
     "zeros were 0.001 in the source and round to 0.00 under numeric(12,2).",
     "dim_date has 739 rows but only 604 of them appear in fact_sale: 135 calendar days had no "
     "invoices. Joining through dim_date without a filter produces gaps, not zeros.",
-    "Some dim_product rows are bookkeeping, not goods: 'DOTCOM POSTAGE', 'POSTAGE', "
-    "'CARRIAGE', 'Manual', 'Adjust bad debt', 'AMAZON FEE', 'Bank Charges'. Their net "
-    "totals differ in sign, which changes where they surface: DOTCOM POSTAGE is +322,647 "
-    "and ranks second by revenue overall, POSTAGE is +112,341 at rank eight, while AMAZON "
-    "FEE (-260,764), Adjust bad debt (-147,614), Manual (-82,781) and Bank Charges "
-    "(-35,563) are net negative and never appear in a descending top-N at all -- but they "
-    "do move any total they are left inside. Exclude all of them from product questions "
-    "and say so.",
     "No invoice mixes sale lines with return lines. All 53,628 invoices are either pure "
     "sales (41,943) or pure credit notes (11,685). A credit note is filed as its own "
     "invoice, which means there is no such thing here as a partly returned order, and an "
@@ -82,6 +74,28 @@ CAVEATS = [
     "Any self-join of fact_sale on invoice_no squares those counts and will not finish "
     "inside the statement timeout without a narrowing filter first.",
     "Money is GBP. There is no currency column.",
+]
+
+# The one caveat that names rows rather than describing the shape of the data, kept
+# apart from the rest because it is the only hand-written thing in this card that a
+# profiler could in principle produce for itself.
+#
+# It has to be separable for the v1.1 measurement to mean anything. v1.1 swaps the
+# hand-written glossary for etl/discover.py's measured forks, and the first run of it
+# was contaminated: the glossary came out, this caveat stayed in, and it names the
+# same seven codes. The agent excluded POSTAGE from a product ranking and the credit
+# went to discovery, which had never found it. With this list out, discovery stands on
+# the four fees it does find and misses the three it does not, which is the number the
+# experiment was supposed to produce.
+MEMBER_CAVEATS = [
+    "Some dim_product rows are bookkeeping, not goods: 'DOTCOM POSTAGE', 'POSTAGE', "
+    "'CARRIAGE', 'Manual', 'Adjust bad debt', 'AMAZON FEE', 'Bank Charges'. Their net "
+    "totals differ in sign, which changes where they surface: DOTCOM POSTAGE is +322,647 "
+    "and ranks second by revenue overall, POSTAGE is +112,341 at rank eight, while AMAZON "
+    "FEE (-260,764), Adjust bad debt (-147,614), Manual (-82,781) and Bank Charges "
+    "(-35,563) are net negative and never appear in a descending top-N at all -- but they "
+    "do move any total they are left inside. Exclude all of them from product questions "
+    "and say so.",
 ]
 
 RULES = [
@@ -134,8 +148,13 @@ def _column_line(table: str, col: dict) -> str:
     return f"  {col['name']:<16} {_TYPE.get(col['type'], col['type']):<10} {'; '.join(bits)}"
 
 
-def render(include_samples: bool = False) -> str:
-    """The full schema card. Stable across runs so it can be cached as a prefix."""
+def render(include_samples: bool = False, *, member_lists: bool = True) -> str:
+    """The full schema card. Stable across runs so it can be cached as a prefix.
+
+    `member_lists=False` drops MEMBER_CAVEATS, the one block that names rows instead
+    of describing shape. A version running on discovered knowledge passes False, so
+    that what it finds is the only thing it knows.
+    """
     profile = _profile()
     tables = profile["tables"]
     order = ["fact_sale", "dim_product", "dim_customer", "dim_date", "dim_country"]
@@ -168,6 +187,8 @@ def render(include_samples: bool = False) -> str:
 
     out += ["", "## What this data does to a careless query"]
     out += [f"- {line}" for line in CAVEATS]
+    if member_lists:
+        out += [f"- {line}" for line in MEMBER_CAVEATS]
 
     out += ["", "## Rules"]
     out += [f"- {line}" for line in RULES]

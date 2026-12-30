@@ -21,7 +21,7 @@ const HISTORY_TURNS = 5;   // matches history_turns in backend/app/config.py
 
 export const initialState = {
   question: '',
-  version: 'v0.5',   // the rung that answers a greeting as a greeting
+  version: 'v1.0',   // the shipped agent: greets back, answers in your language
   versions: [],
   turns: [],        // finished turns, oldest first
   live: null,       // the turn in flight
